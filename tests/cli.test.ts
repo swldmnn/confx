@@ -17,6 +17,33 @@ function cli(...args: string[]): { status: number | null; body: Record<string, u
 }
 
 describe("CLI", () => {
+  test("provides general and command-specific help without running commands", () => {
+    const run = (...args: string[]) => spawnSync(process.execPath, [join(process.cwd(), "dist/cli/main.js"), ...args], { encoding: "utf8" });
+    const general = run("--help");
+    expect(general.status).toBe(0);
+    expect(general.stdout).toContain("Usage: confx <command>");
+    for (const command of ["validate", "start", "set", "reset", "state", "next", "lines", "finish"]) {
+      expect(general.stdout).toContain(command);
+      const help = run(command, "--help");
+      expect(help.status).toBe(0);
+      expect(help.stdout).toContain(`Usage: confx ${command}`);
+    }
+    expect(run("set", "--help").stdout).toContain("--session");
+    expect(run("next", "--help").stdout).toContain("--include-optional");
+    expect(run("start", "--help").stdout).toContain("--initial-values");
+    expect(cli("unknown", "--help")).toMatchObject({ status: 1, body: { error: { code: "invalid_usage" } } });
+  });
+
+  test("runs help and JSON commands through the pnpm script", () => {
+    const run = (...args: string[]) => spawnSync("pnpm", ["--silent", "run", "confx", ...args], { encoding: "utf8" });
+    const help = run("--help");
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain("Usage: confx <command>");
+    const result = run("validate", "tests/golden/core/desk/model.yaml");
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ data: { valid: true } });
+  });
+
   test("runs the desk configuration from validation through final order lines", async () => {
     const dir = await mkdtemp(join(tmpdir(), "confx-cli-"));
     temporaryDirs.push(dir);
@@ -105,7 +132,7 @@ variables:
   - {id: label, kind: parameter, type: string}
 `);
     const id = (cli("start", model, "--store", dir).body.data as { sessionId: string }).sessionId;
-    for (const value of ["--force", "--store", "--include-optional", "--"]) {
+    for (const value of ["--force", "--store", "--include-optional", "--help", "--"]) {
       expect(cli("set", "--session", id, "--store", dir, "--", "label", value)).toMatchObject({
         status: 0, body: { data: { variables: { label: { value } } } },
       });

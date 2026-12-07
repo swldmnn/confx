@@ -139,6 +139,17 @@ Other commands: `resetParameter`, `getState`, and `validateModelFile`. Failures 
 
 ## CLI
 
+From the repository, build once and use the development shortcut:
+
+```sh
+pnpm build
+pnpm run conf --help
+pnpm run conf set --help
+pnpm run conf start tests/golden/core/desk/model.yaml
+```
+
+Rebuild after changing source files. Use `pnpm --silent run conf ...` to suppress pnpm's script banner when piping JSON. The `confx` executable is also available when the package is installed or linked.
+
 ```sh
 confx validate desk/model.yaml
 confx start desk/model.yaml --initial-values '{"width":120}'
@@ -148,7 +159,7 @@ confx lines --session <id>
 confx finish --session <id>
 ```
 
-Output is always JSON on stdout (`{data, notices}` or `{error}`). Exit codes: `0` success, `1` usage or value error, `2` invalid model or data, `3` not found or a version mismatch that needs `--force`, `4` finish refused, `5` session already finished. Sessions are stored in `--store`, `$CONFX_STORE`, or `./.confx/`.
+Command output is JSON on stdout (`{data, notices}` or `{error}`); `--help` prints human-readable text instead. Exit codes: `0` success, `1` usage or value error, `2` invalid model or data, `3` not found or a version mismatch that needs `--force`, `4` finish refused, `5` session already finished. Sessions are stored in `--store`, `$CONFX_STORE`, or `./.confx/`.
 
 `set` parses values according to the parameter type. Pass multiple choices as a comma-separated list (for example `red,blue`); an empty value resets the selection.
 For string values that look like options, use `--` before the positional arguments, for example `confx set --session <id> -- label --force`.

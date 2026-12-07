@@ -15,6 +15,45 @@ import {
 
 const argv = process.argv.slice(2);
 
+const commandHelp: Record<string, { usage: string; description: string; options?: string; details?: string }> = {
+  validate: { usage: "validate <model.yaml>", description: "Validate a model and its translations." },
+  start: {
+    usage: "start <model.yaml> [--store <dir>] [--initial-values <json>]",
+    description: "Start a configuration session.",
+    options: "  --store <dir>            Session store directory\n  --initial-values <json>  Initial values as a JSON object",
+  },
+  set: {
+    usage: "set --session <id> <parameter> <value> [options]",
+    description: "Set a parameter and re-evaluate the session.",
+    details: "Multiple choices are comma-separated; an empty value resets the selection.\nUse -- before positional arguments for option-like values.",
+  },
+  reset: { usage: "reset --session <id> <parameter> [options]", description: "Clear a parameter's explicit input." },
+  state: { usage: "state --session <id> [options]", description: "Show the current configuration state." },
+  next: {
+    usage: "next --session <id> [--include-optional] [options]",
+    description: "Show the next unanswered parameter.",
+    options: "  --include-optional       Include optional parameters",
+  },
+  lines: { usage: "lines --session <id> [options]", description: "Show order lines and the total." },
+  finish: { usage: "finish --session <id> [options]", description: "Finish and lock a complete session." },
+};
+
+function showHelp(command?: string): void {
+  if (command === undefined) {
+    const commands = Object.entries(commandHelp)
+      .map(([name, help]) => `  ${name.padEnd(10)} ${help.description}`).join("\n");
+    process.stdout.write(`Usage: confx <command> [options]\n\nCommands:\n${commands}\n\nRun "confx <command> --help" for command details.\nIn this repository, use "pnpm run conf" instead of "confx".\nSession store: --store <dir>, CONFX_STORE, or ./.confx/ (in that order).\n`);
+    return;
+  }
+  const help = Object.hasOwn(commandHelp, command) ? commandHelp[command] : undefined;
+  if (!help) usage(`Unknown command: ${command}`);
+  const sessionOptions = !["validate", "start"].includes(command)
+    ? "  --session <id>           Session ID (required)\n  --store <dir>            Session store directory\n  --model <path>           Change the model source of an unfinished session\n  --force                  Accept compatible model or engine changes"
+    : undefined;
+  const options = [help.options, sessionOptions, "  --help                   Show this help"].filter(Boolean).join("\n");
+  process.stdout.write(`Usage: confx ${help.usage}\n\n${help.description}\n\nOptions:\n${options}\n${help.details ? `\n${help.details}\n` : ""}`);
+}
+
 function takeOption(args: string[], name: string): { args: string[]; value: string | null } {
   const index = args.indexOf(name);
   if (index < 0) return { args, value: null };
@@ -42,12 +81,20 @@ function writeSuccess(value: unknown): void {
 
 async function run(): Promise<void> {
   if (argv.length === 0) usage("A command is required");
+  if (argv.length === 1 && argv[0] === "--help") {
+    showHelp();
+    return;
+  }
   let args = [...argv];
   const command = args.shift();
   if (!command) usage("A command is required");
   const separator = args.indexOf("--");
   const literalArgs = separator < 0 ? [] : args.slice(separator + 1);
   if (separator >= 0) args = args.slice(0, separator);
+  if (args.includes("--help")) {
+    showHelp(command);
+    return;
+  }
 
   const storeOption = takeOption(args, "--store");
   args = storeOption.args;

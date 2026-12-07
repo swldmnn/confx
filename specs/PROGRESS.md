@@ -100,6 +100,7 @@ Verified desk result:
 - CLI parses typed values and tests validation, refusal, lock and usage exit codes
 - CLI tests cover one-time forced model acceptance and retained conflicts
 - CLI accepts option-like string values after the `--` terminator
+- CLI exposes general and command-specific help and a `pnpm run conf` shortcut
 - Unsupported locale options are rejected instead of silently returning untranslated data
 - User-facing examples describe the available locale-free APIs and CLI commands
 - Model-file validation returns diagnostics for parsing, schema and semantic failures
