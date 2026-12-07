@@ -96,7 +96,7 @@ async function loadPathModel(modelPath: string): Promise<{ modelText: string; tr
     for (const [locale, relativePath] of Object.entries(model.translations)) {
       try {
         translations[locale] = await readFile(resolve(dirname(absolute), relativePath), "utf8");
-      } catch (error) {
+      } catch {
         throw new ConfxError("model_source_error", `Could not read translation: ${relativePath}`, {
           path: resolve(dirname(absolute), relativePath),
           operation: "read",
