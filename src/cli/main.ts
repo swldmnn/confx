@@ -9,7 +9,7 @@ import {
   getOrderLines,
   getState,
   resetParameter,
-  setParameter,
+  setParameterFromText,
   startSession,
   loadModel,
   validateModel,
@@ -21,16 +21,10 @@ const argv = process.argv.slice(2);
 function takeOption(args: string[], name: string): { args: string[]; value: string | null } {
   const index = args.indexOf(name);
   if (index < 0) return { args, value: null };
+  if (args.lastIndexOf(name) !== index) usage(`${name} may only be supplied once`);
   const value = args[index + 1] ?? null;
+  if (value === null || value.startsWith("--")) usage(`${name} requires a value`);
   return { args: args.filter((_, current) => current !== index && current !== index + 1), value };
-}
-
-function parseValue(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return text;
-  }
 }
 
 function usage(message: string): never {
@@ -59,6 +53,7 @@ async function run(): Promise<void> {
   args = storeOption.args;
   const storeDir = storeOption.value ?? process.env.CONFX_STORE ?? ".confx";
   const force = args.includes("--force");
+  if (args.filter((arg) => arg === "--force").length > 1) usage("--force may only be supplied once");
   args = args.filter((arg) => arg !== "--force");
   const modelOption = takeOption(args, "--model");
   args = modelOption.args;
@@ -74,9 +69,11 @@ async function run(): Promise<void> {
   const locale = localeOption.value;
 
   if (command === "start") {
-    const modelPath = args.find((arg) => !arg.startsWith("--"));
-    if (!modelPath) usage("start requires a model path");
     const initialOption = takeOption(args, "--initial-values");
+    args = initialOption.args;
+    if (args.length !== 1 || args[0]?.startsWith("--")) usage("start requires a model path");
+    const modelPath = args[0]!;
+    if (force || modelOption.value !== null || locale !== null || sessionId !== null) usage("Invalid option for start");
     let initialValues: Record<string, Value> | undefined;
     if (initialOption.value) {
       const parsed = JSON.parse(initialOption.value) as unknown;
@@ -90,8 +87,9 @@ async function run(): Promise<void> {
   }
 
   if (command === "validate") {
-    const modelPath = args.find((arg) => !arg.startsWith("--"));
-    if (!modelPath) usage("validate requires a model path");
+    if (args.length !== 1 || args[0]?.startsWith("--")) usage("validate requires a model path");
+    const modelPath = args[0]!;
+    if (force || modelOption.value !== null || locale !== null || sessionId !== null) usage("Invalid option for validate");
     const absolute = resolve(modelPath);
     const modelText = await readFile(absolute, "utf8").catch((error) => {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -99,11 +97,31 @@ async function run(): Promise<void> {
       }
       throw new ConfxError("model_source_error", `Could not read model: ${modelPath}`, { path: modelPath, operation: "read" });
     });
-    const model = loadModel(modelText);
+    let model: ReturnType<typeof loadModel>;
+    try {
+      model = loadModel(modelText);
+    } catch (error) {
+      if (error instanceof ConfxError && error.code === "model_invalid") {
+        writeSuccess({ data: { valid: false, diagnostics: error.details?.diagnostics ?? [] }, notices: [] });
+        process.exitCode = 2;
+        return;
+      }
+      if (error instanceof ConfxError && error.code === "unsupported_schema_version") {
+        writeSuccess({ data: { valid: false, diagnostics: [{ severity: "error", code: "unsupported_schema_version", source: "model", locale: null, path: ["schemaVersion"], message: error.message, line: null, column: null }] }, notices: [] });
+        process.exitCode = 2;
+        return;
+      }
+      throw error;
+    }
     const translations: Record<string, string> = {};
     if (model.translations) {
       for (const [localeId, relativePath] of Object.entries(model.translations)) {
-        translations[localeId] = await readFile(resolve(dirname(absolute), relativePath), "utf8");
+        const path = resolve(dirname(absolute), relativePath);
+        try {
+          translations[localeId] = await readFile(path, "utf8");
+        } catch {
+          throw new ConfxError("model_source_error", `Could not read translation: ${relativePath}`, { path, operation: "read" });
+        }
       }
       const withTranslations = loadModel(modelText, translations);
       const diagnostics = validateModel(withTranslations);
@@ -124,29 +142,33 @@ async function run(): Promise<void> {
   if (command === "set") {
     const id = args[0];
     const text = args[1];
-    if (!id || text === undefined) usage("set requires <id> <value>");
-    writeSuccess(await setParameter(sessionId, id, parseValue(text), sessionOptions));
+    if (args.length !== 2 || !id || text === undefined || id.startsWith("--")) usage("set requires <id> <value>");
+    writeSuccess(await setParameterFromText(sessionId, id, text, sessionOptions));
     return;
   }
   if (command === "reset") {
     const id = args[0];
-    if (!id) usage("reset requires <id>");
+    if (args.length !== 1 || !id || id.startsWith("--")) usage("reset requires <id>");
     writeSuccess(await resetParameter(sessionId, id, sessionOptions));
     return;
   }
   if (command === "state") {
+    if (args.length) usage("state takes no positional arguments");
     writeSuccess(await getState(sessionId, { ...sessionOptions, ...(locale === null ? {} : { locale }) }));
     return;
   }
   if (command === "next") {
+    if (args.length) usage("next takes no positional arguments");
     writeSuccess(await getNextOpenParameter(sessionId, sessionOptions));
     return;
   }
   if (command === "lines") {
+    if (args.length) usage("lines takes no positional arguments");
     writeSuccess(await getOrderLines(sessionId, { ...sessionOptions, ...(locale === null ? {} : { locale }) }));
     return;
   }
   if (command === "finish") {
+    if (args.length) usage("finish takes no positional arguments");
     const response = await finishSession(sessionId, sessionOptions);
     writeSuccess(response);
     if ("finished" in response.data && !response.data.finished) process.exitCode = 4;

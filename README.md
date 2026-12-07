@@ -152,6 +152,8 @@ confx derive --session <id> --carry-defaults
 
 Output is always JSON on stdout (`{data, notices}` or `{error}`). Exit codes: `0` success, `1` usage or value error, `2` invalid model or data, `3` not found or a version mismatch that needs `--force`, `4` finish refused, `5` session already finished. Sessions are stored in `--store`, `$CONFX_STORE`, or `./.confx/`.
 
+`set` parses values according to the parameter type. Pass multiple choices as a comma-separated list (for example `red,blue`); an empty value resets the selection.
+
 ## Development
 
 Requirements: **Node.js ≥ 24** and **pnpm** (the version is pinned in `package.json` and selected via Corepack).
@@ -220,7 +222,7 @@ tests/golden/core/<case>/
 - Generate or update expectations with `pnpm test:update`, then **review the diff**. Never edit `expected.json` by hand. A case without `expected.json` fails unless you run the update.
 - New operations are registered in `tests/golden/core/core.golden.test.ts`. Session cases use isolated stores and injected clock/id behavior.
 
-Other suites: library pinning (`tests/cel/`), contract schemas, and lint-boundary tests. The CLI will get a small separate suite for argument parsing and exit codes.
+Other suites cover library pinning (`tests/cel/`), contract schemas, lint boundaries, and CLI argument parsing and exit codes.
 
 ## Documentation
 

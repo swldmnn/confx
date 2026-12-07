@@ -63,6 +63,7 @@ Verified desk result:
 - Finish stores a self-contained model, inputs, metadata, state and result snapshot
 - Explicit model source switches are checked and audited
 - Validate, start, set, reset, state, next, lines and finish CLI commands
+- CLI parses typed values and tests validation, refusal, lock and usage exit codes
 
 ## Remaining before full M1
 
@@ -70,7 +71,7 @@ Verified desk result:
 - Complete item status/error propagation and failed-dependency handling
 - Add the model validator's full semantic/cross-field checks
 - Complete session storage/source abstractions and remaining audit behavior
-- Add CLI argument and exit-code test coverage
+- Complete CLI argument and exit-code edge cases
 - Add M1 golden cases and verify all mandatory non-table requirements end to end
 
 Tables, localization and full session derivation/diffs are outside M1.

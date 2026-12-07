@@ -1,0 +1,60 @@
+import { spawnSync } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, test } from "vitest";
+
+const temporaryDirs: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(temporaryDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+function cli(...args: string[]): { status: number | null; body: Record<string, unknown> } {
+  const result = spawnSync(process.execPath, [join(process.cwd(), "dist/cli/main.js"), ...args], { encoding: "utf8" });
+  if (result.error) throw result.error;
+  return { status: result.status, body: JSON.parse(result.stdout) as Record<string, unknown> };
+}
+
+describe("CLI", () => {
+  test("parses values by declared type and enforces finish and lock exit codes", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "confx-cli-"));
+    temporaryDirs.push(dir);
+    const model = join(dir, "model.yaml");
+    await writeFile(model, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: label, kind: parameter, type: string, mandatory: true}
+  - {id: enabled, kind: parameter, type: bool}
+  - {id: colors, kind: parameter, type: choice, multiple: true, choices: [{id: red}, {id: blue}]}
+`);
+    const started = cli("start", model, "--store", dir);
+    expect(started.status).toBe(0);
+    const id = (started.body.data as { sessionId: string }).sessionId;
+    const options = ["--session", id, "--store", dir];
+    expect(cli("finish", ...options).status).toBe(4);
+    const label = cli("set", "label", "123", ...options);
+    expect(label.status).toBe(0);
+    expect((label.body.data as { variables: { label: { value: unknown } } }).variables.label.value).toBe("123");
+    expect(cli("set", "enabled", "true", ...options).status).toBe(0);
+    const choice = cli("set", "colors", "red,blue", ...options);
+    expect((choice.body.data as { variables: { colors: { value: unknown } } }).variables.colors.value).toEqual(["red", "blue"]);
+    expect(cli("set", "enabled", "maybe", ...options).status).toBe(1);
+    expect(cli("finish", ...options).status).toBe(0);
+    expect(cli("set", "label", "x", ...options).status).toBe(5);
+  });
+
+  test("returns validation envelopes and usage errors", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "confx-cli-"));
+    temporaryDirs.push(dir);
+    const model = join(dir, "invalid.yaml");
+    await writeFile(model, "schemaVersion: 1\nmodelVersion: x\nvariables: []\n");
+    const result = cli("validate", model);
+    expect(result.status).toBe(2);
+    expect(result.body).toMatchObject({ data: { valid: false, diagnostics: expect.any(Array) }, notices: [] });
+    expect(cli("start", model, "--store").status).toBe(1);
+    expect(cli("state", "--session", "missing", "--store", dir).status).toBe(3);
+    expect(cli("start", model, "--initial-values", "{").status).toBe(1);
+  });
+});

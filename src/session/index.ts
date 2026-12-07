@@ -435,12 +435,41 @@ export async function setParameter(
   value: unknown,
   options: StoreOptions = {},
 ): Promise<SessionResponse<SessionState>> {
+  return updateParameter(sessionId, id, () => value, options);
+}
+
+export async function setParameterFromText(
+  sessionId: string,
+  id: string,
+  text: string,
+  options: StoreOptions = {},
+): Promise<SessionResponse<SessionState>> {
+  return updateParameter(sessionId, id, (variable) => {
+    if (variable.type === "string" || (variable.type === "choice" && !variable.multiple)) return text;
+    if (variable.type === "choice") return text === "" ? [] : text.split(",");
+    if (variable.type === "bool") {
+      if (text === "true") return true;
+      if (text === "false") return false;
+    } else if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
+      return Number(text);
+    }
+    throw new ConfxError("invalid_usage", `Invalid ${variable.type} input`, { argument: id, reason: "invalid_value" });
+  }, options);
+}
+
+async function updateParameter(
+  sessionId: string,
+  id: string,
+  resolveValue: (variable: Variable) => unknown,
+  options: StoreOptions,
+): Promise<SessionResponse<SessionState>> {
   const session = await readSession(sessionId, options);
   if (session.status === "finished") throw new ConfxError("session_finished", "Session is finished", { sessionId, operation: "set" });
   const observation = await loadCurrentModel(session, options);
   const variable = session.model.variables.find((candidate) => candidate.id === id);
   if (!variable) throw new ConfxError("unknown_variable", `Unknown variable: ${id}`, { variable: id });
   if (variable.kind !== "parameter") throw new ConfxError("invalid_argument", "Only parameters can be set", { argument: id, reason: "not_parameter" });
+  const value = resolveValue(variable);
   validateInputFor(variable, value);
   if (variable.type === "choice" && variable.multiple && Array.isArray(value) && value.length === 0) {
     delete session.inputs[id];
