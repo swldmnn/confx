@@ -41,6 +41,7 @@ Verified desk result:
 - Pure core model loading, partial validation and canonical hashes
 - CEL environment, strict helpers and typed table support
 - Target graph, rule selection, effective values and sections
+- Float precision rounds calculated values without altering inputs or defaults
 - Parameter availability, bounds, pattern and choice conflicts; default rejection for static choices and bounds
 - Basic taint propagation
 - Conditional item outcomes and desk result totals

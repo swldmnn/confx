@@ -625,12 +625,6 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   }
 
   for (const variable of model.variables) {
-    if (variable.precision !== undefined && variable.type === "float" && typeof variables[variable.id]!.value === "number") {
-      variables[variable.id]!.value = roundHalfAwayFromZero(variables[variable.id]!.value as number, variable.precision);
-    }
-  }
-
-  for (const variable of model.variables) {
     if (variable.kind !== "parameter" || !Object.prototype.hasOwnProperty.call(inputs, variable.id)) continue;
     const state = variables[variable.id];
     if (!state?.available || state.status !== "known") continue;

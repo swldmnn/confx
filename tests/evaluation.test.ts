@@ -143,6 +143,25 @@ describe("WP3 variable evaluation", () => {
     expect(result.state.variables.area?.value).toBe(0.72);
   });
 
+  test("preserves float inputs and defaults while rounding calculated values", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: amount, kind: parameter, type: float, precision: 1, default: 1.25}
+  - {id: adjusted, kind: output, type: float, precision: 1}
+rules:
+  - {target: adjusted, expr: 'amount * 2.0'}
+`);
+    const withDefault = evaluate(model, {});
+    expect(withDefault.state.variables.amount?.value).toBe(1.25);
+    expect(withDefault.state.variables.adjusted?.value).toBe(2.5);
+
+    const withInput = evaluate(model, { amount: 1.26 });
+    expect(withInput.state.variables.amount?.value).toBe(1.26);
+    expect(withInput.state.variables.adjusted?.value).toBe(2.5);
+  });
+
   test("builds sections and returns the next open parameter", () => {
     const model = loadModel(desk);
     const result = evaluate(model, {});
