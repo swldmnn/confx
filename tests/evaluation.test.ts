@@ -175,6 +175,31 @@ rules:
     expect(result.state.variables.present).toMatchObject({ value: false, tainted: false });
   });
 
+  test("sorts diagnostics before assigning blocker indexes", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: first, kind: parameter, type: int, max: 1}
+  - {id: second, kind: parameter, type: int}
+  - {id: zebra, kind: output, type: int}
+  - {id: alpha, kind: output, type: int}
+rules:
+  - {target: second.available, expr: 'false'}
+  - {target: zebra, expr: '1 / 0'}
+  - {target: alpha, expr: '1 / 0'}
+`);
+    const result = evaluate(model, { first: 2, second: 2 });
+    expect(result.state.conflicts.map((conflict) => conflict.variable)).toEqual(["first", "second"]);
+    expect(result.state.errors.map((error) => error.target)).toEqual(["alpha", "zebra"]);
+    expect(result.state.completion.blockers).toEqual([
+      { kind: "conflict", ref: "first", conflictIndex: 0 },
+      { kind: "conflict", ref: "second", conflictIndex: 1 },
+      { kind: "error", ref: "alpha", errorIndex: 0 },
+      { kind: "error", ref: "zebra", errorIndex: 1 },
+    ]);
+  });
+
   test("reports inconsistent bounds without blaming or hiding a retained input", () => {
     const model = loadModel(`
 schemaVersion: 1

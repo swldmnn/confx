@@ -1060,6 +1060,30 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     errors.push({ target: "result:total", ruleId: null, message: "Aggregate total is not safely representable", field: "total" });
   }
 
+  const variableOrder = new Map(model.variables.map((variable, index) => [variable.id, index]));
+  const conflictKindOrder: Record<Conflict["kind"], number> = {
+    out_of_range: 0, pattern_mismatch: 1, unavailable: 2, invalid_choice: 3,
+  };
+  const compareText = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
+  conflicts.sort((a, b) => {
+    const variableDifference = (variableOrder.get(a.variable) ?? 0) - (variableOrder.get(b.variable) ?? 0);
+    if (variableDifference) return variableDifference;
+    const kindDifference = conflictKindOrder[a.kind] - conflictKindOrder[b.kind];
+    if (kindDifference) return kindDifference;
+    if (a.choice === null || b.choice === null) return a.choice === b.choice ? 0 : a.choice === null ? -1 : 1;
+    const selected = inputs[a.variable];
+    if (Array.isArray(selected)) return selected.indexOf(a.choice) - selected.indexOf(b.choice);
+    return compareText(a.choice, b.choice);
+  });
+  errors.sort((a, b) => compareText(a.target, b.target)
+    || compareText(a.field ?? "", b.field ?? "")
+    || compareText(a.dataKey ?? "", b.dataKey ?? "")
+    || compareText(a.ruleId ?? "", b.ruleId ?? "")
+    || compareText(a.message, b.message));
+  warnings.sort((a, b) => (variableOrder.get(a.variable) ?? 0) - (variableOrder.get(b.variable) ?? 0)
+    || (a.kind === "default_rejected" ? conflictKindOrder[a.reason] : 4)
+      - (b.kind === "default_rejected" ? conflictKindOrder[b.reason] : 4));
+
   const blockers: Blocker[] = [];
   for (const id of questionOrder(model)) {
     const variable = model.variables.find((candidate) => candidate.id === id);
