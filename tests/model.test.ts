@@ -233,6 +233,21 @@ free.other: Free
     expect(complete).not.toContainEqual(expect.objectContaining({ code: "missing_translation", path: ["helper.name"] }));
   });
 
+  test("reports empty YAML nodes and non-integer schema versions as typed diagnostics", () => {
+    expect(() => loadModel(`${minimal}\n? : null\n`)).toThrow(expect.objectContaining({
+      code: "model_invalid",
+      details: { diagnostics: [expect.objectContaining({ code: "yaml_parse" })] },
+    }));
+    expect(() => loadModel(`${minimal}\nunknown:\n`)).toThrow(expect.objectContaining({
+      code: "model_invalid",
+      details: { diagnostics: [expect.objectContaining({ code: "schema" })] },
+    }));
+    expect(() => loadModel(minimal.replace("schemaVersion: 1", "schemaVersion: 1.5"))).toThrow(expect.objectContaining({
+      code: "model_invalid",
+      details: { diagnostics: [expect.objectContaining({ code: "schema", path: ["schemaVersion"] })] },
+    }));
+  });
+
   test("hash ignores table source and text paths", () => {
     const a = `
 schemaVersion: 1

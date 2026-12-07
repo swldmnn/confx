@@ -280,6 +280,7 @@ function restrictedYaml(text: string, source: "model" | "translation" = "model",
   for (const error of document.errors) issues.push(error.message);
 
   visit(document.contents as Node | null, (_key, node) => {
+    if (node === null) return;
     const current = node as Node;
     if (isAlias(current)) {
       issues.push("YAML aliases are not allowed");
@@ -298,7 +299,7 @@ function restrictedYaml(text: string, source: "model" | "translation" = "model",
             issues.push("YAML mapping keys must be strings");
           }
           if (pair.key.value === "<<") issues.push("YAML merge keys are not allowed");
-        } else if (pair.key !== null) {
+        } else {
           issues.push("YAML mapping keys must be strings");
         }
       }
@@ -365,12 +366,12 @@ export function loadModel(yamlText: string, translations: LoadOptions = {}): Mod
       diagnostics: [diagnostic("schema", "schemaVersion is required", ["schemaVersion"])],
     });
   }
-  if (typeof parsed.schemaVersion !== "number") {
+  if (typeof parsed.schemaVersion !== "number" || !Number.isInteger(parsed.schemaVersion)) {
     throw new ConfxError("model_invalid", "Invalid model", {
       diagnostics: [diagnostic("schema", "schemaVersion must be an integer", ["schemaVersion"])],
     });
   }
-  if (!Number.isInteger(parsed.schemaVersion) || parsed.schemaVersion !== 1) {
+  if (parsed.schemaVersion !== 1) {
     throw new ConfxError("unsupported_schema_version", "Unsupported model schema version", {
       declared: parsed.schemaVersion,
       supported: [1],
