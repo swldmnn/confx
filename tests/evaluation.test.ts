@@ -320,6 +320,31 @@ rules:
     expect(result.state.errors.map((error) => error.ruleId)).toEqual(expect.arrayContaining(["bad_guard", "bad_value", "bad_bound_guard"]));
   });
 
+  test("reports non-finite intermediate expressions as originating rule and item errors", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: broken, kind: output, type: bool}
+  - {id: safe, kind: output, type: bool}
+rules:
+  - {target: broken, expr: '1.0 / 0.0 > 5.0'}
+  - {target: safe, expr: 'false && 1.0 / 0.0 > 5.0'}
+pricing: {currency: EUR}
+items:
+  - {id: item, when: 'double("inf") > 0.0', article: '"item"', price: '1.0'}
+`);
+    const evaluation = evaluate(model, {});
+    expect(evaluation.state.variables.broken).toMatchObject({ status: "error", value: null });
+    expect(evaluation.state.variables.safe).toMatchObject({ status: "known", value: false });
+    expect(evaluation.positions[0]?.status).toBe("error");
+    expect(evaluation.state.errors).toEqual([
+      expect.objectContaining({ target: "broken", ruleId: "broken#1" }),
+      expect.objectContaining({ target: "position:item", field: "when" }),
+    ]);
+    expect(evaluation.state.completion.canFinish).toBe(false);
+  });
+
   test("rejects calculated values outside their type or safe export range", () => {
     const model = loadModel(`
 schemaVersion: 1

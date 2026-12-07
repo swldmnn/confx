@@ -45,6 +45,8 @@ Verified desk result:
 - Rule IDs count both explicit and generated rules consistently
 - Static choice literals, integer bounds and constant-internal precision checks
 - Signed 64-bit CEL integer literals are validated, including the minimum-value exception
+- Double arithmetic and conversions reject non-finite intermediate results and division by zero
+- Evaluator major version is 1; older unfinished sessions require one-time `force` acceptance
 - Guarded assignment, unreachable internal default and unused-internal warnings
 - Translation YAML errors identify the locale; validation diagnostics are deterministically ordered
 - Empty YAML nodes and non-integer schema versions produce typed validation diagnostics
@@ -98,7 +100,6 @@ Verified desk result:
 
 ## Remaining before full M1
 
-- Resolve non-finite intermediate-double semantics: CEL currently evaluates `1.0 / 0.0 > 5.0` as true instead of reporting division by zero; `specs/cel-verification.md` records the open choice
 - Complete WP 4 error and dependency edge-case coverage
 - Complete item status/error propagation and failed-dependency handling
 - Add the model validator's full semantic/cross-field checks

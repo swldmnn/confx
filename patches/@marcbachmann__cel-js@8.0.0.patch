@@ -1,7 +1,27 @@
 diff --git a/lib/functions.js b/lib/functions.js
-index 66b0a52c37e515833fa093840ae0b1191ae58e3d..5bd57f2afccc5fb155977e9dd9becb6a90b96d85 100644
+index 66b0a52c37e515833fa093840ae0b1191ae58e3d..c4cb3dc0a290d0fc155f1956cf85b1cba3cef5b3 100644
 --- a/lib/functions.js
 +++ b/lib/functions.js
+@@ -204,15 +204,15 @@ export function registerFunctions(registry) {
+       case '+inf':
+       case 'infinity':
+       case '+infinity':
+-        return Number.POSITIVE_INFINITY
+       case '-inf':
+       case '-infinity':
+-        return Number.NEGATIVE_INFINITY
+       case 'nan':
+-        return Number.NaN
++        throw evaluationError('numeric_overflow', 'double() type error: non-finite value')
+       default: {
+         const parsed = Number(v)
+-        if (!Number.isNaN(parsed)) return parsed
++        if (Number.isFinite(parsed)) return parsed
++        if (!Number.isNaN(parsed))
++          throw evaluationError('numeric_overflow', 'double() type error: non-finite value')
+         throw evaluationError(
+           'double_conversion_error',
+           'double() type error: cannot convert to double'
 @@ -223,7 +223,7 @@ export function registerFunctions(registry) {
  
    functionOverload('int(int): int', identity)
@@ -12,10 +32,22 @@ index 66b0a52c37e515833fa093840ae0b1191ae58e3d..5bd57f2afccc5fb155977e9dd9becb6a
    })
  
 diff --git a/lib/overloads.js b/lib/overloads.js
-index 823f46a6da96b7cc0708b66edc607390a4af6355..d2ef9cbe82fac68588a3eac28bd4ad8856198bd8 100644
+index 823f46a6da96b7cc0708b66edc607390a4af6355..4121417318533eb8e2ff7eab972d1e329b297628 100644
 --- a/lib/overloads.js
 +++ b/lib/overloads.js
-@@ -20,7 +20,7 @@ export function registerOverloads(registry) {
+@@ -11,6 +11,11 @@ export function registerOverloads(registry) {
+     throw evaluationError('numeric_overflow', `integer overflow: ${v}`, ast)
+   }
+ 
++  function verifyDouble(v, ast) {
++    if (Number.isFinite(v)) return v
++    throw evaluationError('numeric_overflow', `non-finite double: ${v}`, ast)
++  }
++
+   function throwDivisionByZero(ast) {
+     throw evaluationError('division_by_zero', 'division by zero', ast)
+   }
+@@ -20,7 +25,7 @@ export function registerOverloads(registry) {
    }
  
    unaryOverload('!', 'bool', (a) => !a)
@@ -24,7 +56,7 @@ index 823f46a6da96b7cc0708b66edc607390a4af6355..d2ef9cbe82fac68588a3eac28bd4ad88
    binaryOverload('dyn<int>', `==`, `double`, (a, b) => a == b) // eslint-disable-line eqeqeq
    binaryOverload('dyn<int>', `==`, `uint`, (a, b) => a == b.valueOf()) // eslint-disable-line eqeqeq
    binaryOverload('int', '*', 'int', (a, b, ast) => verifyInteger(a * b, ast))
-@@ -28,7 +28,7 @@ export function registerOverloads(registry) {
+@@ -28,18 +33,21 @@ export function registerOverloads(registry) {
    binaryOverload('int', '-', 'int', (a, b, ast) => verifyInteger(a - b, ast))
    binaryOverload('int', '/', 'int', (a, b, ast) => {
      if (b === MIN_UINT) return throwDivisionByZero(ast)
@@ -33,3 +65,22 @@ index 823f46a6da96b7cc0708b66edc607390a4af6355..d2ef9cbe82fac68588a3eac28bd4ad88
    })
    binaryOverload('int', '%', 'int', (a, b, ast) => {
      if (b === MIN_UINT) return throwModuloByZero(ast)
+     return a % b
+   })
+ 
+-  unaryOverload('-', 'double', (a) => -a)
+-  binaryOverload('double', '*', 'double', (a, b) => a * b)
+-  binaryOverload('double', '+', 'double', (a, b) => a + b)
+-  binaryOverload('double', '-', 'double', (a, b) => a - b)
+-  binaryOverload('double', '/', 'double', (a, b) => a / b)
++  unaryOverload('-', 'double', (a, ast) => verifyDouble(-a, ast))
++  binaryOverload('double', '*', 'double', (a, b, ast) => verifyDouble(a * b, ast))
++  binaryOverload('double', '+', 'double', (a, b, ast) => verifyDouble(a + b, ast))
++  binaryOverload('double', '-', 'double', (a, b, ast) => verifyDouble(a - b, ast))
++  binaryOverload('double', '/', 'double', (a, b, ast) => {
++    if (b === 0) return throwDivisionByZero(ast)
++    return verifyDouble(a / b, ast)
++  })
+ 
+   binaryOverload('string', '+', 'string', (a, b) => a + b)
+   binaryOverload('list<V>', '+', 'list<V>', (a, b) => [...a, ...b])

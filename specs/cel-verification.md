@@ -41,11 +41,10 @@ or the patched library must be bundled or forked under its own name.
 
 ## 2. Doubles
 
-Double arithmetic follows IEEE: `1.0/0.0` is `Infinity`, `0.0/0.0` is `NaN`, overflow is `Infinity`,
-all without an error. CORE_SPEC.md 3.4 requires non-finite numeric results to be evaluation errors. The
-engine checks every rule result, attribute result and item field result and reports a non-finite
-double as an evaluation error on that target. Non-finite **intermediate** values are not caught by
-this check (e.g. `1.0/0.0 > 5.0` is `true`); see open question below.
+Upstream double arithmetic follows IEEE and returns infinities and NaN. The local patch rejects
+division by zero and non-finite results of double arithmetic and string conversions, including
+intermediate values. Short-circuited operations are not evaluated. The engine also checks final
+expression results.
 
 ## 3. Unknown and presence
 
@@ -86,10 +85,3 @@ name; the reserved list keeps its conservative function entries anyway.
 The library also offers features outside the 3.3 type mapping (`uint` literals like `1u`, bytes,
 timestamps, durations, optional types). Optional types are disabled by default. Whether the validator
 rejects the remaining ones is a WP 7 decision; `check()` alone does not.
-
-## Open question
-
-Should non-finite **intermediate** doubles also be errors? Options:
-1. Check results only (current reading of 3.4): simple, but `1.0/0.0 > 5.0` evaluates to `true`.
-2. Extend the patch so double `+ - * /` throw on a non-finite result: strict and consistent with the
-   int overflow behavior, but deviates further from upstream CEL.

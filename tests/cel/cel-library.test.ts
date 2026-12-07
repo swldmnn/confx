@@ -84,10 +84,26 @@ describe("signed 64-bit int contract", () => {
 });
 
 describe("double semantics", () => {
-  test("KNOWN GAP: non-finite doubles are produced silently; the engine must check them", () => {
-    expect(env.evaluate("d / 0.0", { d: 1 })).toBe(Infinity);
-    expect(env.evaluate("d / 0.0", { d: 0 })).toBeNaN();
-    expect(env.evaluate("d * 10.0", { d: 1e308 })).toBe(Infinity);
+  test.each(["d / 0.0", "0.0 / 0.0"])("rejects division by zero in %s", (expression) => {
+    expect(errorCode(() => env.evaluate(expression, { d: 1 }))).toBe("division_by_zero");
+  });
+
+  test.each([
+    "d * 10.0 > 0.0",
+    "d + d > 0.0",
+    "-d - d < 0.0",
+    "d / 0.1 > 0.0",
+    'double("inf") > 0.0',
+    'double("nan") == 0.0',
+    'double("1e309") > 0.0',
+  ])("rejects non-finite intermediate results in %s", (expression) => {
+    expect(errorCode(() => env.evaluate(expression, { d: 1e308 }))).toBe("numeric_overflow");
+  });
+
+  test("retains short-circuiting and finite double operations", () => {
+    expect(env.evaluate("false && 1.0 / 0.0 > 5.0")).toBe(false);
+    expect(env.evaluate("true || double('inf') > 0.0")).toBe(true);
+    expect(env.evaluate("1.0 / 2.0 + 1.5")).toBe(2);
   });
 });
 
