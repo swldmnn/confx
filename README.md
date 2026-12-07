@@ -27,7 +27,7 @@ All product logic lives in a declarative YAML **model**: parameters the user cho
 - **Auditable.** Finishing a session stores a self-contained snapshot: the final state, the order lines, the inputs, and the full model and translations.
 - **Embeddable.** The core has no I/O, so it can run in the browser. A session layer and a JSON CLI sit on top.
 
-**Not in v1:** UI, quote documents, tax, multiple currencies, user management, a database, an HTTP server, and session locking.
+**Not in v1:** production UI, quote documents, tax, multiple currencies, user management, a database, an HTTP server, and session locking.
 
 ## Core concepts
 
@@ -185,6 +185,18 @@ pnpm check        # typecheck, lint, test and build
 | `pnpm test:update` | Regenerate golden `expected.json` files (`UPDATE_GOLDEN=1`) |
 | `pnpm build` | Compile `src/` to `dist/` with type declarations |
 | `pnpm check` | All of the above |
+| `pnpm dev:ui` | Build and start the local development UI |
+
+### Development UI
+
+Run `pnpm dev:ui` and open `http://127.0.0.1:3000/`. It starts the desk fixture by default;
+to use another model, run `pnpm dev:ui path/to/model.yaml`. Set `CONFX_DEV_PORT` to change
+the port and `CONFX_STORE` to change the session store (default: `.confx/`).
+
+The standalone [`dev-ui/`](dev-ui/) is a localhost-only testing tool, not a production HTTP
+API. It uses model IDs instead of localized labels and starts a new session when the page loads.
+Its server serializes its own requests; other processes accessing the same store do not share
+that protection. Rebuild and restart it after engine changes.
 
 Conventions:
 - **Exact versions.** `.npmrc` sets `save-exact=true`. Add dependencies with `pnpm add -E`.

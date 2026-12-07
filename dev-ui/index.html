@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>confX development UI</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>confX development UI</h1><p>Local testing only · values and labels use model IDs</p></div>
+      <button id="new-session" type="button">New session</button>
+    </header>
+    <p id="message" role="status" aria-live="polite"></p>
+    <div id="session" hidden>
+      <p id="session-info"></p>
+      <button id="refresh" type="button">Refresh state</button>
+      <div class="columns">
+        <section><h2>Parameters</h2><div id="parameters"></div></section>
+        <section>
+          <h2>Result</h2><div id="result"></div>
+          <h2>Diagnostics</h2><div id="diagnostics"></div>
+          <button id="finish" type="button">Finish session</button>
+        </section>
+      </div>
+      <details><summary>Full state and result</summary><pre id="raw"></pre></details>
+    </div>
+  </main>
+</body>
+</html>

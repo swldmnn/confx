@@ -28,6 +28,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "dev:ui": "pnpm build && node dev-ui/server.mjs",
     "confx": "node dist/cli/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",

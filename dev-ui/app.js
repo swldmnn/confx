@@ -1,0 +1,161 @@
+const $ = (selector) => document.querySelector(selector);
+const message = $("#message");
+let current;
+let busy = false;
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+async function command(action, fields = {}) {
+  if (busy) return;
+  busy = true;
+  document.querySelectorAll("button, input, select").forEach((control) => { control.disabled = true; });
+  message.textContent = "";
+  message.className = "";
+  try {
+    const response = await fetch("/api", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action, ...fields }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : JSON.stringify(data.error));
+    current = data;
+    render();
+    if (data.notices.length) message.textContent = `Notices: ${JSON.stringify(data.notices)}`;
+    else if (action === "finish" && data.state.status !== "finished") message.textContent = "Finish refused: resolve the blockers below.";
+  } catch (error) {
+    message.textContent = `Request failed: ${error.message}. An operation may have succeeded; refresh the state before retrying.`;
+    message.className = "error";
+  } finally {
+    busy = false;
+    if (current) render();
+    else $("#new-session").disabled = false;
+  }
+}
+
+function update(id, value) {
+  return command("set", { sessionId: current.state.sessionId, id, value });
+}
+
+function renderParameter(variable) {
+  const field = element("div", undefined, "field");
+  const label = element("label", `${variable.id}${variable.mandatory ? " *" : ""}`);
+  const info = element("small", [
+    variable.type,
+    variable.status,
+    `source: ${variable.source}`,
+    variable.min !== null ? `min: ${variable.min}` : null,
+    variable.max !== null ? `max: ${variable.max}` : null,
+    !variable.available ? "unavailable" : null,
+  ].filter(Boolean).join(" · "));
+  const locked = current.state.status === "finished";
+  field.append(label, info);
+  let control;
+  if (variable.type === "choice" && variable.multiple) {
+    control = element("div");
+    control.setAttribute("role", "group");
+    control.setAttribute("aria-label", variable.id);
+    for (const choice of variable.choices ?? []) {
+      const choiceLabel = element("label", undefined, "choice");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = choice.id;
+      checkbox.checked = Array.isArray(variable.value) && variable.value.includes(choice.id);
+      checkbox.disabled = locked || !variable.available || (!choice.available && !checkbox.checked);
+      checkbox.addEventListener("change", () => {
+        const selected = [...control.querySelectorAll("input:checked")].map((input) => input.value);
+        update(variable.id, selected);
+      });
+      choiceLabel.append(checkbox, document.createTextNode(` ${choice.label ?? choice.id}${choice.available ? "" : " (unavailable)"}`));
+      control.append(choiceLabel);
+    }
+  } else if (variable.type === "choice" || variable.type === "bool") {
+    control = document.createElement("select");
+    control.append(new Option("— unset —", ""));
+    const choices = variable.type === "bool"
+      ? [{ id: "true", available: true }, { id: "false", available: true }]
+      : variable.choices ?? [];
+    for (const choice of choices) {
+      const option = new Option(`${choice.label ?? choice.id}${choice.available ? "" : " (unavailable)"}`, choice.id);
+      option.disabled = !choice.available && variable.value !== choice.id;
+      control.add(option);
+    }
+    control.value = variable.value === null ? "" : String(variable.value);
+    control.addEventListener("change", () => {
+      if (control.value === "") command("reset", { sessionId: current.state.sessionId, id: variable.id });
+      else update(variable.id, variable.type === "bool" ? control.value === "true" : control.value);
+    });
+  } else {
+    control = document.createElement("input");
+    control.type = variable.type === "int" || variable.type === "float" ? "number" : "text";
+    if (control.type === "number") control.step = variable.type === "int" ? "1" : "any";
+    control.value = variable.value === null ? "" : String(variable.value);
+    control.addEventListener("change", () => {
+      if (control.type === "number" && control.value === "") {
+        message.textContent = "Use Reset to clear a number.";
+        message.className = "error";
+        return;
+      }
+      update(variable.id, control.type === "number" ? Number(control.value) : control.value);
+    });
+  }
+  if (control.tagName !== "DIV") {
+    control.id = `parameter-${variable.id}`;
+    label.htmlFor = control.id;
+    control.disabled = locked || !variable.available;
+  }
+  field.append(control);
+  const reset = element("button", "Reset", "reset");
+  reset.type = "button";
+  reset.disabled = locked;
+  reset.setAttribute("aria-label", `Reset ${variable.id}`);
+  reset.addEventListener("click", () => command("reset", { sessionId: current.state.sessionId, id: variable.id }));
+  field.append(reset);
+  return field;
+}
+
+function render() {
+  const { state, result } = current;
+  $("#session").hidden = false;
+  $("#new-session").disabled = false;
+  $("#refresh").disabled = false;
+  $("#session-info").textContent = `Session ${state.sessionId} · ${state.status} · model ${state.model ?? "unnamed"} ${state.modelVersion}`;
+  const parameters = $("#parameters");
+  parameters.replaceChildren(...Object.values(state.variables).filter((variable) => variable.kind === "parameter").map(renderParameter));
+  const resultNode = $("#result");
+  resultNode.replaceChildren();
+  const table = element("table");
+  const heading = element("tr");
+  for (const name of ["Item", "Status", "Quantity", "Total"]) heading.append(element("th", name));
+  table.append(heading);
+  for (const item of result.items) {
+    const row = element("tr");
+    for (const value of [item.id, item.status, item.quantity, item.total]) row.append(element("td", value === null ? "—" : String(value)));
+    table.append(row);
+  }
+  resultNode.append(table, element("p", `Total: ${result.total === null ? "unknown" : result.total} ${result.currency ?? ""} (${result.status})`));
+  const diagnostics = $("#diagnostics");
+  diagnostics.replaceChildren();
+  for (const [title, entries] of Object.entries({
+    Conflicts: state.conflicts,
+    Errors: state.errors,
+    Warnings: state.warnings,
+    Blockers: state.completion.blockers,
+  })) {
+    diagnostics.append(element("strong", `${title} (${entries.length})`));
+    if (entries.length) diagnostics.append(element("pre", JSON.stringify(entries, null, 2)));
+    else diagnostics.append(element("p", "None"));
+  }
+  $("#finish").disabled = state.status === "finished";
+  $("#raw").textContent = JSON.stringify({ state, result }, null, 2);
+}
+
+$("#new-session").addEventListener("click", () => command("start"));
+$("#refresh").addEventListener("click", () => command("state", { sessionId: current.state.sessionId }));
+$("#finish").addEventListener("click", () => command("finish", { sessionId: current.state.sessionId }));
+command("start");
