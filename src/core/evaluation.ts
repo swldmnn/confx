@@ -339,6 +339,16 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     };
   };
 
+  const successfulRule = (target: string): string | null => {
+    const state = targets[target];
+    return state?.status === "ok" ? state.active : null;
+  };
+
+  const rejectDefault = (variable: Variable, reason: Conflict["kind"], ruleId: string | null): void => {
+    variables[variable.id]!.defaultRejected = { reason, ruleId };
+    warnings.push({ variable: variable.id, kind: "default_rejected", reason, ruleId });
+  };
+
   for (const node of graph.topologicalOrder) {
     const variable = model.variables.find((candidate) => candidate.id === node);
     const attributeMatch = /^(.+)\.(min|max|available)$/.exec(node);
@@ -463,6 +473,8 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
             variables[variable.id]!.status = "known";
             variables[variable.id]!.source = "input";
             conflicts.push({ variable: variable.id, choice: null, kind: "unavailable", ruleId: null, causedBy: [], root: true });
+          } else if (variable.default !== undefined) {
+            rejectDefault(variable, "unavailable", successfulRule(`${variable.id}.available`));
           }
           continue;
         }
@@ -475,10 +487,44 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
           variables[variable.id]!.status = "known";
           variables[variable.id]!.source = "input";
         } else if (variable.default !== undefined) {
-          effectiveValues.set(variable.id, celInput(variable, variable.default));
-          variables[variable.id]!.value = publicValue(variable, celInput(variable, variable.default));
-          variables[variable.id]!.status = "known";
-          variables[variable.id]!.source = "default";
+          const state = variables[variable.id]!;
+          const value = variable.default;
+          let rejection: { reason: Conflict["kind"]; ruleId: string | null } | undefined;
+          if (typeof value === "number") {
+            if (state.min !== null && state.max !== null && state.min > state.max) {
+              rejection = { reason: "out_of_range", ruleId: null };
+            } else if (state.min !== null && value < state.min) {
+              rejection = { reason: "out_of_range", ruleId: successfulRule(`${variable.id}.min`) };
+            } else if (state.max !== null && value > state.max) {
+              rejection = { reason: "out_of_range", ruleId: successfulRule(`${variable.id}.max`) };
+            }
+          }
+          if (!rejection && typeof value === "string" && variable.format !== undefined
+            && !new RegExp(`^(?:${variable.format})(?![\\s\\S])`, "u").test(value)) {
+            rejection = { reason: "pattern_mismatch", ruleId: null };
+          }
+          if (!rejection && variable.type === "choice" && variable.choices !== undefined) {
+            const selected = Array.isArray(value) ? value : [value];
+            for (const id of selected) {
+              const choice = state.choices?.find((entry) => entry.id === id);
+              if (!choice) {
+                rejection = { reason: "invalid_choice", ruleId: null };
+                break;
+              }
+              if (!choice.available) {
+                rejection = { reason: "unavailable", ruleId: successfulRule(`${variable.id}.choices.${choice.id}.available`) };
+                break;
+              }
+            }
+          }
+          if (rejection) {
+            rejectDefault(variable, rejection.reason, rejection.ruleId);
+          } else {
+            effectiveValues.set(variable.id, celInput(variable, value));
+            state.value = publicValue(variable, celInput(variable, value));
+            state.status = "known";
+            state.source = "default";
+          }
         } else {
           effectiveValues.delete(variable.id);
           variables[variable.id]!.value = null;
@@ -568,13 +614,11 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       outcomeSource = "default";
     }
     if (variable) {
-      if (outcomeStatus === "ok" && outcomeValue !== null) effectiveValues.set(variable.id, outcomeValue);
+      if (outcomeStatus !== "error" && outcomeValue !== null) effectiveValues.set(variable.id, outcomeValue);
       else effectiveValues.delete(variable.id);
       variables[variable.id]!.value = publicValue(variable, outcomeValue);
       variables[variable.id]!.status = outcomeStatus === "error" ? "error"
-        : outcomeStatus === "undecided" ? "unknown"
-          : outcomeValue === null ? "unknown"
-            : "known";
+        : outcomeValue === null ? "unknown" : "known";
       variables[variable.id]!.source = outcomeSource;
     }
     setTarget(node, rules, outcomeStatus, active);

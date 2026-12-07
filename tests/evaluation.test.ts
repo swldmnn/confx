@@ -37,6 +37,91 @@ describe("WP3 variable evaluation", () => {
     expect(result.state.completion.canFinish).toBe(false);
   });
 
+  describe("parameter default rejection", () => {
+    const model = loadModel(`
+  schemaVersion: 1
+  modelVersion: "1"
+  variables:
+    - {id: restricted, kind: parameter, type: bool}
+    - {id: width, kind: parameter, type: int, min: 1, max: 200, default: 100, mandatory: true}
+    - {id: doubled, kind: output, type: int}
+  rules:
+    - {id: limit, target: width.max, when: 'restricted', expr: '50'}
+    - {target: doubled, expr: 'width * 2'}
+  `);
+
+    test("rejects a dynamically invalid default before evaluating dependents and restores it", () => {
+      const rejected = evaluate(model, { restricted: true });
+      expect(rejected.state.variables.width).toMatchObject({
+        value: null, status: "unset", source: "none",
+        defaultRejected: { reason: "out_of_range", ruleId: "limit" },
+      });
+      expect(rejected.state.warnings).toContainEqual({
+        variable: "width", kind: "default_rejected", reason: "out_of_range", ruleId: "limit",
+      });
+      expect(rejected.state.variables.doubled?.status).toBe("unknown");
+      expect(rejected.state.conflicts).toEqual([]);
+      expect(rejected.state.completion.blockers).toContainEqual({ kind: "open_mandatory", ref: "width" });
+
+      const restored = evaluate(model, { restricted: false });
+      expect(restored.state.variables.width).toMatchObject({ value: 100, status: "known", source: "default" });
+      expect(restored.state.variables.width?.defaultRejected).toBeUndefined();
+      expect(restored.state.variables.doubled?.value).toBe(200);
+    });
+
+    test("retains explicit input instead of rejecting the default", () => {
+      const result = evaluate(model, { restricted: true, width: 75 });
+      expect(result.state.variables.width).toMatchObject({ value: 75, source: "input" });
+      expect(result.state.variables.width?.defaultRejected).toBeUndefined();
+      expect(result.state.conflicts).toContainEqual(expect.objectContaining({ variable: "width", kind: "out_of_range" }));
+      expect(result.state.variables.doubled?.value).toBe(150);
+    });
+
+    test("rejects unavailable defaults and unavailable static choices with rule provenance", () => {
+      const choices = loadModel(`
+  schemaVersion: 1
+  modelVersion: "1"
+  variables:
+    - {id: disabled, kind: parameter, type: bool}
+    - {id: color, kind: parameter, type: choice, default: red, choices: [{id: red}, {id: blue}]}
+  rules:
+    - {id: hide, target: color.available, expr: '!disabled'}
+    - {id: no_red, target: color.choices.red.available, expr: '!disabled'}
+  `);
+      const hidden = evaluate(choices, { disabled: true });
+      expect(hidden.state.variables.color?.defaultRejected).toEqual({ reason: "unavailable", ruleId: "hide" });
+      const unavailableChoice = loadModel(`
+  schemaVersion: 1
+  modelVersion: "1"
+  variables:
+    - {id: disabled, kind: parameter, type: bool}
+    - {id: color, kind: parameter, type: choice, default: red, choices: [{id: red}, {id: blue}]}
+  rules:
+    - {id: no_red, target: color.choices.red.available, expr: '!disabled'}
+  `);
+      expect(evaluate(unavailableChoice, { disabled: true }).state.variables.color?.defaultRejected)
+        .toEqual({ reason: "unavailable", ruleId: "no_red" });
+    });
+
+    test("an unknown guard retains a calculated internal's fallback for downstream rules", () => {
+      const internal = loadModel(`
+  schemaVersion: 1
+  modelVersion: "1"
+  variables:
+    - {id: switchValue, kind: parameter, type: bool}
+    - {id: rate, kind: internal, type: int, default: 10}
+    - {id: total, kind: output, type: int}
+  rules:
+    - {target: rate, when: 'switchValue', expr: '20'}
+    - {target: total, expr: 'rate * 2'}
+  `);
+      const result = evaluate(internal, {});
+      expect(result.state.targets.rate).toMatchObject({ status: "undecided", active: null });
+      expect(result.state.variables.rate).toMatchObject({ value: 10, status: "known", source: "default" });
+      expect(result.state.variables.total?.value).toBe(20);
+    });
+  });
+
   test("evaluates guarded constraints and reports out-of-range input", () => {
     const model = loadModel(desk);
     const result = evaluate(model, { material: "steel", width: 180 });

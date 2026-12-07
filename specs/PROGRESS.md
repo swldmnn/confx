@@ -28,9 +28,9 @@ Verified desk result:
 | Area | State |
 |---|---|
 | WP 0 project setup and golden harness | Complete |
-| WP 1 model schema, loader and hashing | Complete |
+| WP 1 model schema, loader and hashing | Partial; semantic validation remains |
 | WP 2 CEL environment and library gates | Complete |
-| WP 3 dependency graph and variable evaluation | Complete |
+| WP 3 dependency graph and variable evaluation | Partial; error propagation and validation remain |
 | WP 4 constraints, taint and basic conflicts | Partial |
 | WP 6 desk items, result formatting and completion blockers | Partial |
 | WP 8 JSON-backed session foundation | Partial |
@@ -38,10 +38,10 @@ Verified desk result:
 
 ### Working code
 
-- Pure core model loading, validation and canonical hashes
+- Pure core model loading, partial validation and canonical hashes
 - CEL environment, strict helpers and typed table support
 - Target graph, rule selection, effective values and sections
-- Parameter availability, bounds, pattern and choice conflicts
+- Parameter availability, bounds, pattern and choice conflicts; default rejection for static choices and bounds
 - Basic taint propagation
 - Conditional item outcomes and desk result totals
 - Atomic JSON session storage
@@ -50,13 +50,13 @@ Verified desk result:
 
 ## Remaining before full M1
 
-- Complete WP 4 error/taint/causedBy propagation and default rejection
+- Complete WP 4 error/taint/causedBy propagation; static-choice and numeric default rejection is implemented
 - Complete item status/error propagation and exact monetary export checks
 - Add the model validator's full semantic/cross-field checks
-- Complete table data validation and choicesFrom
 - Complete session source/version/notice/snapshot behavior
 - Add CLI argument and exit-code test coverage
-- Add localization and full session derivation/diffs
+
+Tables, localization and full session derivation/diffs are outside M1.
 
 ## Validation
 
@@ -66,4 +66,4 @@ After each implementation milestone:
 pnpm check
 ```
 
-Current suite: 80 tests, typecheck, lint and build passing.
+Run the suite for the current test count and validation status.
