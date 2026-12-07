@@ -43,6 +43,7 @@ Verified desk result:
 - Target graph, rule selection, effective values and sections
 - Float precision rounds calculated values without altering inputs or defaults
 - Parameter availability, bounds, pattern and choice conflicts; default rejection for static choices and bounds
+- Inconsistent effective bounds are reported without hiding or blaming user input
 - Conflict provenance and target-level static taint propagation
 - Conditional item outcomes and desk result totals
 - Atomic JSON session storage
@@ -52,7 +53,7 @@ Verified desk result:
 
 ## Remaining before full M1
 
-- Complete WP 4 error propagation and bound consistency; static-choice and numeric default rejection is implemented
+- Complete WP 4 error propagation and error relevance
 - Complete item status/error propagation and exact monetary export checks
 - Add the model validator's full semantic/cross-field checks
 - Complete session source/version/notice/snapshot behavior

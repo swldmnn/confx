@@ -175,6 +175,61 @@ rules:
     expect(result.state.variables.present).toMatchObject({ value: false, tainted: false });
   });
 
+  test("reports inconsistent bounds without blaming or hiding a retained input", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int, min: 0, max: 100, default: 50}
+  - {id: doubled, kind: output, type: int}
+rules:
+  - {id: minimum, target: width.min, expr: '80'}
+  - {id: maximum, target: width.max, expr: '20'}
+  - {target: doubled, expr: 'width * 2'}
+`);
+    const input = evaluate(model, { width: 150 });
+    expect(input.state.variables.width).toMatchObject({ value: 150, status: "known", source: "input", min: 80, max: 20 });
+    expect(input.state.variables.doubled?.value).toBe(300);
+    expect(input.state.conflicts).toEqual([]);
+    expect(input.state.errors).toContainEqual(expect.objectContaining({ target: "width", field: "bounds", ruleId: null }));
+    expect(input.state.completion.canFinish).toBe(false);
+    const suggested = evaluate(model, {});
+    expect(suggested.state.variables.width?.defaultRejected).toEqual({ reason: "out_of_range", ruleId: null });
+    expect(suggested.state.variables.doubled?.status).toBe("unknown");
+  });
+
+  test("an unavailable unused parameter's inconsistent bounds do not block completion", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int}
+  - {id: present, kind: output, type: bool}
+rules:
+  - {target: width.available, expr: 'false'}
+  - {target: width.min, expr: '10'}
+  - {target: width.max, expr: '1'}
+  - {target: present, expr: 'has(set.width)'}
+`);
+    const result = evaluate(model, {});
+    expect(result.state.errors).toContainEqual(expect.objectContaining({ target: "width", field: "bounds" }));
+    expect(result.state.completion.canFinish).toBe(true);
+
+    const withDefault = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int, default: 5}
+  - {id: present, kind: output, type: bool}
+rules:
+  - {target: width.available, expr: 'false'}
+  - {target: width.min, expr: '10'}
+  - {target: width.max, expr: '1'}
+  - {target: present, expr: 'has(set.width)'}
+`);
+    expect(evaluate(withDefault, {}).state.completion.canFinish).toBe(false);
+  });
+
   test("evaluates calculated and constant internals", () => {
     const model = loadModel(desk);
     const result = evaluate(model, { material: "oak", width: 120 });

@@ -640,7 +640,8 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     if (typeof value === "number") {
       const min = state.min;
       const max = state.max;
-      if ((min !== null && value < min) || (max !== null && value > max)) {
+      if (!(min !== null && max !== null && min > max)
+        && ((min !== null && value < min) || (max !== null && value > max))) {
         const violatedTarget = min !== null && value < min
           ? `${variable.id}.min`
           : `${variable.id}.max`;
@@ -704,6 +705,14 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     }
   }
 
+  for (const variable of model.variables) {
+    if (variable.kind !== "parameter") continue;
+    const { min, max } = variables[variable.id]!;
+    if (min !== null && max !== null && min > max) {
+      errors.push({ target: variable.id, ruleId: null, field: "bounds", message: `Minimum ${min} exceeds maximum ${max}` });
+    }
+  }
+
   const conflictingAvailable = new Set(
     conflicts
       .filter((conflict) => {
@@ -750,6 +759,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   }
 
   const positions: ResultPosition[] = [];
+  const itemRelevantVariables = new Set<string>();
   let totalMinorUnits: bigint | null = 0n;
   const minorScale = 10n ** BigInt(model.pricing?.pricePrecision ?? 2);
 
@@ -796,6 +806,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     );
 
     if (item.when) {
+      for (const id of expressionReferences(model, item.when)) itemRelevantVariables.add(id);
       const guard = expressionEnv.evaluate(item.when, context());
       if (guard.status === "success" && guard.value === false) continue;
       if (guard.status === "unknown") {
@@ -838,6 +849,9 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       }
     }
 
+    for (const expression of expressions) {
+      for (const id of expressionReferences(model, expression)) itemRelevantVariables.add(id);
+    }
     let status: "ok" | "incomplete" | "error" = "ok";
     let article: string | null = null;
     let quantity: number | null = null;
@@ -959,7 +973,34 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   for (const [conflictIndex, conflict] of conflicts.entries()) {
     blockers.push({ kind: "conflict", ref: conflict.variable, conflictIndex });
   }
+  const relevantNodes = new Set(itemRelevantVariables);
+  for (const variable of model.variables) {
+    if (variable.kind !== "parameter") relevantNodes.add(variable.id);
+    else {
+      relevantNodes.add(`${variable.id}.available`);
+      if (variables[variable.id]!.available) {
+        relevantNodes.add(variable.id);
+        for (const node of graph.nodes) {
+          if (node.startsWith(`${variable.id}.`)) relevantNodes.add(node);
+        }
+      }
+    }
+  }
+  const relevantQueue = [...relevantNodes];
+  while (relevantQueue.length > 0) {
+    const node = relevantQueue.pop()!;
+    for (const dependency of graph.edges.get(node) ?? []) {
+      if (!relevantNodes.has(dependency)) {
+        relevantNodes.add(dependency);
+        relevantQueue.push(dependency);
+      }
+    }
+  }
   for (const [errorIndex, error] of errors.entries()) {
+    if (error.field === "bounds" && !variables[error.target]?.available) {
+      const declaration = model.variables.find((variable) => variable.id === error.target);
+      if (declaration?.default === undefined || !relevantNodes.has(error.target)) continue;
+    }
     blockers.push({ kind: "error", ref: error.target, errorIndex });
   }
   for (const position of positions) {
