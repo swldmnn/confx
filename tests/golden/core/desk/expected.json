@@ -12,5 +12,143 @@
       "i18n/en.yaml",
       "model.yaml"
     ]
+  },
+  {
+    "ok": true,
+    "op": "loadModel",
+    "value": {
+      "defaultLocale": "en",
+      "items": [
+        {
+          "article": "deskArticle",
+          "id": "desk",
+          "price": "double(width) * pricePerCm"
+        },
+        {
+          "article": "premiumArticle",
+          "data": {
+            "taxClass": "\"standard\""
+          },
+          "id": "oak_surcharge",
+          "price": "double(width) * pricePerCm * 0.2",
+          "when": "isPremium"
+        }
+      ],
+      "model": "desk",
+      "modelVersion": "1.0",
+      "pricing": {
+        "currency": "EUR",
+        "pricePrecision": 2
+      },
+      "rules": [
+        {
+          "expr": "double(width) * double(depth) / 10000.0",
+          "id": "area_calc",
+          "target": "area"
+        },
+        {
+          "expr": "material == \"oak\"",
+          "id": "premium_flag",
+          "target": "isPremium"
+        },
+        {
+          "expr": "160",
+          "id": "max_steel",
+          "target": "width.max",
+          "when": "material == \"steel\""
+        }
+      ],
+      "schemaVersion": 1,
+      "sections": [
+        {
+          "id": "dimensions"
+        },
+        {
+          "id": "material_group"
+        }
+      ],
+      "translations": {
+        "de": "i18n/de.yaml",
+        "en": "i18n/en.yaml"
+      },
+      "variables": [
+        {
+          "choices": [
+            {
+              "id": "oak"
+            },
+            {
+              "id": "steel"
+            }
+          ],
+          "id": "material",
+          "kind": "parameter",
+          "mandatory": true,
+          "section": "material_group",
+          "type": "choice"
+        },
+        {
+          "id": "width",
+          "kind": "parameter",
+          "mandatory": true,
+          "max": 200,
+          "min": 60,
+          "section": "dimensions",
+          "type": "int"
+        },
+        {
+          "default": 60,
+          "id": "depth",
+          "kind": "parameter",
+          "max": 100,
+          "min": 40,
+          "section": "dimensions",
+          "type": "int"
+        },
+        {
+          "id": "area",
+          "kind": "output",
+          "precision": 2,
+          "section": "dimensions",
+          "type": "float"
+        },
+        {
+          "default": 1.5,
+          "id": "pricePerCm",
+          "kind": "internal",
+          "type": "float"
+        },
+        {
+          "id": "isPremium",
+          "kind": "internal",
+          "type": "bool"
+        },
+        {
+          "default": "DSK-100",
+          "id": "deskArticle",
+          "kind": "internal",
+          "type": "string"
+        },
+        {
+          "default": "DSK-OAK",
+          "id": "premiumArticle",
+          "kind": "internal",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  {
+    "ok": true,
+    "op": "validateModel",
+    "value": []
+  },
+  {
+    "ok": true,
+    "op": "hashModel",
+    "value": {
+      "logicHash": "a172359aa2793eac1e697885ecba1ec30626029fb78a1b5a2667f4c351a04527",
+      "textHash": "88d439a750922e7275670c4e453e74bd2fa5700e04a38ad2f380eed2dbc9b94c"
+    }
   }
 ]

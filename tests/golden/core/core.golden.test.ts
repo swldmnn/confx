@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { ConfxError, engineVersion } from "../../../src/core/index.js";
+import { ConfxError, engineVersion, hashModel, loadModel, validateModel } from "../../../src/core/index.js";
 import { defineGoldenSuite, type Operation } from "../harness.js";
 
 // Pure-core golden suite. Operations receive fixture contents as strings only: no filesystem,
@@ -14,6 +14,26 @@ interface CoreContext {
 const operations: Record<string, Operation<CoreContext>> = {
   engineVersion: () => engineVersion,
   fixtureFiles: (_args, { fixture }) => Object.keys(fixture),
+  loadModel: (_args, { fixture }) => loadModel(
+    fixture["model.yaml"] ?? "",
+    Object.fromEntries(Object.entries(fixture).filter(([path]) => path.startsWith("i18n/")).map(([path, content]) =>
+      [path.includes("/de.") ? "de" : "en", content],
+    )),
+  ),
+  validateModel: (_args, { fixture }) => validateModel(
+    loadModel(
+      fixture["model.yaml"] ?? "",
+      Object.fromEntries(Object.entries(fixture).filter(([path]) => path.startsWith("i18n/")).map(([path, content]) =>
+        [path.includes("/de.") ? "de" : "en", content],
+      )),
+    ),
+  ),
+  hashModel: (_args, { fixture }) => hashModel(
+    fixture["model.yaml"] ?? "",
+    Object.fromEntries(Object.entries(fixture).filter(([path]) => path.startsWith("i18n/")).map(([path, content]) =>
+      [path.includes("/de.") ? "de" : "en", content],
+    )),
+  ),
 };
 
 defineGoldenSuite<CoreContext>("golden: core", {

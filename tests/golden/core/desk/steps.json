@@ -1,4 +1,7 @@
 [
   { "op": "engineVersion" },
-  { "op": "fixtureFiles" }
+  { "op": "fixtureFiles" },
+  { "op": "loadModel" },
+  { "op": "validateModel" },
+  { "op": "hashModel" }
 ]
