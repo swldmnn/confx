@@ -96,6 +96,43 @@ rules:
     expect(diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_expression", path: ["rules", 0, "expr"] }));
   });
 
+  test("validates item and rule expression result types and presence-map references", () => {
+    const diagnostics = validateModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int}
+  - {id: outputValue, kind: output, type: bool}
+rules:
+  - {target: outputValue, expr: 'has(set.widht)'}
+  - {target: width.max, expr: '2.0'}
+pricing: {currency: EUR}
+items:
+  - {id: item, article: 'width', price: '2', quantity: '2.0', when: 'set[width]', data: {label: {textKey: '1'}}}
+`);
+    const paths = diagnostics.map((entry) => entry.path);
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_reference", path: ["rules", 0, "expr"] }));
+    expect(paths).toEqual(expect.arrayContaining([
+      ["rules", 1, "expr"], ["items", 0, "article"], ["items", 0, "price"],
+      ["items", 0, "quantity"], ["items", 0, "when"], ["items", 0, "data", "label", "textKey"],
+    ]));
+  });
+
+  test("detects section cycles and dependencies through literal presence-map indexing", () => {
+    const diagnostics = validateModel(`
+schemaVersion: 1
+modelVersion: "1"
+sections:
+  - {id: first, parent: second}
+  - {id: second, parent: first}
+variables:
+  - {id: width, kind: parameter, type: int, default: 10}
+rules:
+  - {target: width.max, expr: 'set["width"] == true ? 10 : 20'}
+`);
+    expect(diagnostics.map((entry) => entry.code)).toEqual(expect.arrayContaining(["section_cycle", "dependency_cycle"]));
+  });
+
   test("hash ignores table source and text paths", () => {
     const a = `
 schemaVersion: 1

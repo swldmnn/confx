@@ -46,6 +46,13 @@ function astRefs(value: unknown, model: Model, found: Set<string>): void {
       }
     }
   }
+  if (node.op === "[]" && Array.isArray(node.args)) {
+    const [object, key] = node.args as [{ op?: string; args?: unknown }, { op?: string; args?: unknown }];
+    if (object?.op === "id" && object.args === "set" && key?.op === "value" && typeof key.args === "string") {
+      if (model.variables.some((variable) => variable.id === key.args)) found.add(key.args);
+      return;
+    }
+  }
   astRefs(node.args, model, found);
 }
 

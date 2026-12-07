@@ -4,7 +4,7 @@ import { isAlias, isMap, isScalar, parseDocument, visit, type Document, type Nod
 import { z } from "zod";
 import { ConfxError } from "./errors.js";
 import { compileDependencyGraph } from "./evaluation.js";
-import { createExpressionEnvironment } from "./expression.js";
+import { celTypeForVariable, createExpressionEnvironment } from "./expression.js";
 import type { ValidationDiagnostic } from "./contracts/audit.js";
 
 export const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/);
@@ -188,6 +188,31 @@ function diagnostic(
   return { severity: "error", code, source, locale, path, message, line: null, column: null };
 }
 
+function presenceAccesses(ast: unknown): Array<string | null> {
+  const found: Array<string | null> = [];
+  const visitNode = (node: unknown): void => {
+    if (node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const value of node) visitNode(value);
+      return;
+    }
+    const expression = node as { op?: string; args?: unknown };
+    if ((expression.op === "." || expression.op === "[]") && Array.isArray(expression.args)) {
+      const [base, key] = expression.args as [{ op?: string; args?: unknown }, unknown];
+      if (base?.op === "id" && base.args === "set") {
+        if (expression.op === "." && typeof key === "string") found.push(key);
+        else if (typeof key === "object" && key !== null && "op" in key && key.op === "value"
+          && "args" in key && typeof key.args === "string") found.push(key.args);
+        else found.push(null);
+        return;
+      }
+    }
+    visitNode(expression.args);
+  };
+  visitNode(ast);
+  return found;
+}
+
 function restrictedYaml(text: string): { value: unknown; document: Document } {
   const document = parseDocument(text, {
     uniqueKeys: true,
@@ -362,6 +387,20 @@ export function validateModel(model: Model | string, translations: LoadOptions =
   for (const [index, section] of sections.entries()) {
     addSharedId(section.id, "section", ["sections", index, "id"]);
   }
+  const sectionVisited = new Set<string>();
+  for (const [index, section] of sections.entries()) {
+    const ancestors = new Set<string>();
+    let current: Section | undefined = section;
+    while (current && !sectionVisited.has(current.id)) {
+      if (ancestors.has(current.id)) {
+        diagnostics.push(diagnostic("section_cycle", `Section cycle involving ${current.id}`, ["sections", index]));
+        break;
+      }
+      ancestors.add(current.id);
+      current = sections.find((candidate) => candidate.id === current?.parent);
+    }
+    for (const id of ancestors) sectionVisited.add(id);
+  }
   for (const [index, item] of items.entries()) {
     addSharedId(item.id, "item", ["items", index, "id"]);
   }
@@ -481,17 +520,44 @@ export function validateModel(model: Model | string, translations: LoadOptions =
   if (!diagnostics.some((entry) => entry.code === "invalid_id" || entry.code === "duplicate_id")) {
     const environment = createExpressionEnvironment(loaded);
     let expressionsValid = true;
+    const checkExpression = (expression: string, path: Array<string | number>, expected?: string[]): void => {
+      const result = environment.check(expression);
+      if (!result.valid) {
+        expressionsValid = false;
+        diagnostics.push(diagnostic("invalid_expression", result.error?.message ?? "Invalid CEL expression", path));
+        return;
+      }
+      if (expected && !expected.includes(result.type ?? "")) {
+        diagnostics.push(diagnostic("expression_type", `Expected ${expected.join(" or ")}, got ${result.type}`, path));
+      }
+      const accesses = presenceAccesses(environment.environment.parse(expression).ast);
+      for (const access of accesses) {
+        if (access === null) diagnostics.push(diagnostic("invalid_expression", "Presence map access requires a literal key", path));
+        else if (!variables.some((variable) => variable.id === access)) {
+          diagnostics.push(diagnostic("invalid_reference", `Unknown presence map variable: ${access}`, path));
+        }
+      }
+    };
     for (const [index, rule] of rules.entries()) {
+      const [id, attribute] = rule.target.split(".");
+      const target = variables.find((variable) => variable.id === id);
       for (const field of ["when", "expr"] as const) {
         const expression = rule[field];
         if (expression === undefined) continue;
-        const result = environment.check(expression);
-        if (!result.valid) {
-          expressionsValid = false;
-          diagnostics.push(diagnostic("invalid_expression", result.error?.message ?? "Invalid CEL expression", ["rules", index, field]));
-        } else if (field === "when" && result.type !== "bool") {
-          diagnostics.push(diagnostic("expression_type", "Rule guard must return bool", ["rules", index, field]));
-        }
+        const expected = field === "when" || attribute === "available" || attribute === "choices"
+          ? ["bool"] : target ? [celTypeForVariable(target)] : undefined;
+        checkExpression(expression, ["rules", index, field], expected);
+      }
+    }
+    for (const [index, item] of items.entries()) {
+      checkExpression(item.article, ["items", index, "article"], ["string"]);
+      checkExpression(item.price, ["items", index, "price"], ["double"]);
+      if (item.quantity !== undefined) checkExpression(item.quantity, ["items", index, "quantity"], ["int"]);
+      if (item.when !== undefined) checkExpression(item.when, ["items", index, "when"], ["bool"]);
+      for (const [key, entry] of Object.entries(item.data ?? {})) {
+        checkExpression(typeof entry === "string" ? entry : entry.textKey,
+          ["items", index, "data", key, ...(typeof entry === "string" ? [] : ["textKey"])],
+          typeof entry === "string" ? ["int", "double", "string", "bool"] : ["string"]);
       }
     }
     if (expressionsValid) {
