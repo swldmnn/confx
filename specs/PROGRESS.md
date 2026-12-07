@@ -58,6 +58,7 @@ Verified desk result:
 - Calculated values and item data reject invalid types and unsafe integers
 - Conditional item outcomes and checked minor-unit price, line and total exports
 - Flushed JSON session writes via unique temporary-file rename
+- Session files use the specified store directory layout, with legacy session reads retained
 - Injectable session store, model source, clock and session ID
 - Desk session golden covers refusal, conflict, reset, successful pricing and finished-session locking
 - Start, set, reset, state, next, lines and finish session APIs

@@ -123,14 +123,27 @@ function inputDefinition(variable: Variable): InputDefinition {
 }
 
 function sessionPath(storeDir: string, sessionId: string): string {
+  return resolve(storeDir, `${sessionId}.json`);
+}
+
+function legacySessionPath(storeDir: string, sessionId: string): string {
   return resolve(storeDir, "sessions", `${sessionId}.json`);
+}
+
+async function readSessionFile(storeDir: string, sessionId: string): Promise<string> {
+  try {
+    return await readFile(sessionPath(storeDir, sessionId), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return readFile(legacySessionPath(storeDir, sessionId), "utf8");
+  }
 }
 
 async function readSession(sessionId: string, options: StoreOptions): Promise<StoredSession> {
   try {
     const session = options.store
       ? structuredClone(await options.store.load(sessionId))
-      : JSON.parse(await readFile(sessionPath(defaultStoreDir(options), sessionId), "utf8")) as StoredSession;
+      : JSON.parse(await readSessionFile(defaultStoreDir(options), sessionId)) as StoredSession;
     if (!session.logicHash || !session.textHash || !session.inputDefinitions || !session.engineVersion) {
       const hashes = hashModel(session.modelText, session.translations);
       session.logicHash = hashes.logicHash;
@@ -172,14 +185,20 @@ export class JsonSessionStore implements SessionStore {
   }
 
   async delete(sessionId: string): Promise<void> {
+    let deleted = false;
     try {
-      await unlink(sessionPath(this.storeDir, sessionId));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        throw new ConfxError("session_not_found", `Session not found: ${sessionId}`, { sessionId });
+      for (const path of [sessionPath(this.storeDir, sessionId), legacySessionPath(this.storeDir, sessionId)]) {
+        try {
+          await unlink(path);
+          deleted = true;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        }
       }
+    } catch {
       throw new ConfxError("storage_error", "Could not delete session", { sessionId, operation: "delete" });
     }
+    if (!deleted) throw new ConfxError("session_not_found", `Session not found: ${sessionId}`, { sessionId });
   }
 }
 

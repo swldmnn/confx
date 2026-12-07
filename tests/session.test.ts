@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -11,6 +11,7 @@ import {
   setParameter,
   startSession,
   ConfxError,
+  JsonSessionStore,
   type StoredSession,
   type SessionStore,
   type ModelSource,
@@ -85,7 +86,7 @@ variables:
   - {id: text, kind: parameter, type: string}
 `);
     const started = await startSession(modelPath, { storeDir, initialValues: { text: "kept" } });
-    const storedPath = join(storeDir, "sessions", `${started.data.sessionId}.json`);
+    const storedPath = join(storeDir, `${started.data.sessionId}.json`);
     const original = await readFile(storedPath, "utf8");
     await writeFile(modelPath, `
 schemaVersion: 1
@@ -111,7 +112,7 @@ variables:
     await writeFile(modelPath, model("1", "int"));
     const started = await startSession(modelPath, { storeDir, initialValues: { width: 10 } });
     const id = started.data.sessionId;
-    const path = join(storeDir, "sessions", `${id}.json`);
+    const path = join(storeDir, `${id}.json`);
     const original = await readFile(path, "utf8");
     expect((await getState(id, { storeDir })).data.variables.width?.value).toBe(10);
     expect(await readFile(path, "utf8")).toBe(original);
@@ -143,7 +144,7 @@ variables:
   - {id: a, kind: parameter, type: int}
 `);
     const id = (await startSession(modelPath, { storeDir, initialValues: { z: 1, a: 2 } })).data.sessionId;
-    const path = join(storeDir, "sessions", `${id}.json`);
+    const path = join(storeDir, `${id}.json`);
     const original = await readFile(path, "utf8");
     await writeFile(modelPath, `
 schemaVersion: 1
@@ -196,7 +197,7 @@ variables:
     temporaryDirs.push(storeDir);
     const modelPath = join(process.cwd(), "tests/golden/core/desk/model.yaml");
     const id = (await startSession(modelPath, { storeDir })).data.sessionId;
-    const path = join(storeDir, "sessions", `${id}.json`);
+    const path = join(storeDir, `${id}.json`);
     const stored = JSON.parse(await readFile(path, "utf8")) as { engineVersion: string };
     stored.engineVersion = "0.0.1";
     await writeFile(path, JSON.stringify(stored));
@@ -225,7 +226,7 @@ variables:
 `;
     await writeFile(modelPath, model("1"));
     const id = (await startSession(modelPath, { storeDir })).data.sessionId;
-    const path = join(storeDir, "sessions", `${id}.json`);
+    const path = join(storeDir, `${id}.json`);
     const original = await readFile(path, "utf8");
     await writeFile(modelPath, model("2"));
     const refused = await finishSession(id, { storeDir, force: true });
@@ -249,7 +250,7 @@ variables:
     const clock = () => new Date("2026-01-02T03:04:05.000Z");
     const id = (await startSession(modelPath, { storeDir, clock, initialValues: { width: 10 } })).data.sessionId;
     await finishSession(id, { storeDir, clock });
-    const session = JSON.parse(await readFile(join(storeDir, "sessions", `${id}.json`), "utf8")) as {
+    const session = JSON.parse(await readFile(join(storeDir, `${id}.json`), "utf8")) as {
       finishedAt: string; updatedAt: string; snapshot: Record<string, unknown>;
     };
     expect(session.finishedAt).toBe("2026-01-02T03:04:05.000Z");
@@ -283,7 +284,7 @@ variables:
     await writeFile(replacementPath, text);
     await writeFile(changedPath, text.replace('modelVersion: "1"', 'modelVersion: "2"'));
     const id = (await startSession(originalPath, { storeDir })).data.sessionId;
-    const sessionPath = join(storeDir, "sessions", `${id}.json`);
+    const sessionPath = join(storeDir, `${id}.json`);
     const original = await readFile(sessionPath, "utf8");
     await expect(getState(id, { storeDir, modelPath: changedPath })).rejects.toMatchObject({ code: "model_changed" });
     expect(await readFile(sessionPath, "utf8")).toBe(original);
@@ -324,10 +325,30 @@ rules:
   test("reports storage failures as typed save errors", async () => {
     const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
     temporaryDirs.push(storeDir);
-    await writeFile(join(storeDir, "sessions"), "not a directory");
+    const blockedStore = join(storeDir, "blocked");
+    await writeFile(blockedStore, "not a directory");
     const modelPath = join(process.cwd(), "tests/golden/core/desk/model.yaml");
-    await expect(startSession(modelPath, { storeDir }))
+    await expect(startSession(modelPath, { storeDir: blockedStore }))
       .rejects.toMatchObject({ code: "storage_error", details: { operation: "save" } });
+  });
+
+  test("reads legacy sessions and deletes both legacy and current copies", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(process.cwd(), "tests/golden/core/desk/model.yaml");
+    const id = (await startSession(modelPath, { storeDir })).data.sessionId;
+    const currentPath = join(storeDir, `${id}.json`);
+    const legacyDir = join(storeDir, "sessions");
+    const legacyPath = join(legacyDir, `${id}.json`);
+    await mkdir(legacyDir);
+    await rename(currentPath, legacyPath);
+    expect((await getState(id, { storeDir })).data.sessionId).toBe(id);
+    await setParameter(id, "width", 120, { storeDir });
+    expect((await getState(id, { storeDir })).data.variables.width?.value).toBe(120);
+    await new JsonSessionStore(storeDir).delete(id);
+    await expect(getState(id, { storeDir })).rejects.toMatchObject({ code: "session_not_found" });
+    await expect(readFile(legacyPath)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(currentPath)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   test("supports injected store, source, clock and session id", async () => {
@@ -375,7 +396,7 @@ variables:
   - {id: colors, kind: parameter, type: choice, multiple: true, choices: [{id: red}]}
 `);
     const id = (await startSession(modelPath, { storeDir })).data.sessionId;
-    const path = join(storeDir, "sessions", `${id}.json`);
+    const path = join(storeDir, `${id}.json`);
     const before = await readFile(path, "utf8");
     await expect(setParameter(id, "width", "3", { storeDir }))
       .rejects.toMatchObject({ code: "wrong_value", details: { reason: "wrong_type", value: "3" } });
