@@ -11,3 +11,8 @@ export type {
   Pricing as PricingModel, Rule as RuleModel, Section as SectionModel, Table as TableModel,
   TableColumn as TableColumnModel, Variable as VariableModel,
 } from "./model.js";
+export {
+  ExpressionEnvironment, INT_MIN, INT_MAX, celContext, celTypeForVariable, createExpressionEnvironment,
+  roundHalfAwayFromZero, tableContext, tableRowTypeName, toCelValue,
+} from "./expression.js";
+export type { ExpressionOutcome } from "./expression.js";

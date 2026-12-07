@@ -1,5 +1,7 @@
 import { Environment, EvaluationError } from "@marcbachmann/cel-js";
 import { describe, expect, test } from "vitest";
+import { createExpressionEnvironment, roundHalfAwayFromZero } from "../../src/core/index.js";
+import { loadModel } from "../../src/core/index.js";
 
 // Pinned-library verification (specs/MISSION.md 3.3, 3.4, 3.12, WP 2 gates). The engine relies on
 // every behavior asserted here; a library upgrade that changes any of it must fail this suite.
@@ -192,5 +194,65 @@ describe("tables: typed rows in map<string, Row>", () => {
     expect(errorCode(() => tenv.evaluate('products["x"].label', { products: plain }))).toBe("field_type_mismatch");
     const badInt = new Row({ basePrice: 1, availableQuantity: 5, label: "x" });
     expect(errorCode(() => tenv.evaluate("row.availableQuantity > 0", { row: badInt }))).toBe("field_type_mismatch");
+  });
+});
+
+describe("confx expression engine", () => {
+  const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1.0"
+tables:
+  - id: products
+    key: articleId
+    columns:
+      - {id: basePrice, type: float}
+      - {id: availableQuantity, type: int}
+      - {id: label, type: string}
+variables:
+  - {id: width, kind: parameter, type: int}
+  - {id: material, kind: parameter, type: choice, choices: [{id: oak}, {id: steel}]}
+  - {id: area, kind: output, type: float}
+  - {id: product, kind: parameter, type: choice, choicesFrom: {table: products, when: 'row.availableQuantity > 0', textColumn: label}}
+`);
+  const engine = createExpressionEnvironment(model);
+
+  test("binds model variables and strict helper overloads", () => {
+    expect(engine.check("width + 1").valid).toBe(true);
+    expect(engine.check("area * 2.0").valid).toBe(true);
+    expect(engine.check("min(1, 2)").valid).toBe(true);
+    expect(engine.check("min(1, 2.5)").valid).toBe(false);
+    expect(engine.check("round(area, 2)").valid).toBe(true);
+  });
+
+  test("presence map supports short-circuit and unknown maps to status", () => {
+    expect(engine.evaluate("false && width > 1", { set: {}, width: 5n })).toEqual({
+      status: "success",
+      value: false,
+    });
+    expect(engine.evaluate("width + 1", { set: {} })).toEqual({ status: "unknown" });
+  });
+
+  test("integer, abs and non-finite helper behavior", () => {
+    expect(engine.evaluate("abs(-2)", {})).toEqual({ status: "success", value: 2n });
+    expect(engine.evaluate("1.0 / 0.0", {}).status).toBe("error");
+    expect(engine.evaluate("abs(-9223372036854775808)", {}).status).toBe("error");
+  });
+
+  test.each([
+    [1.005, 2, 1.01],
+    [2.5, 0, 3],
+    [-2.5, 0, -3],
+    [1e-7, 7, 1e-7],
+    [1.5e-7, 7, 2e-7],
+    [1e21, 0, 1e21],
+    [-0.4, 0, 0],
+  ])("roundHalfAwayFromZero(%s, %s)", (value, precision, expected) => {
+    expect(roundHalfAwayFromZero(value, precision)).toBe(expected);
+  });
+
+  test("table types and missing keys", () => {
+    expect(engine.check("products[product].basePrice").valid).toBe(true);
+    expect(engine.check("products[width].basePrice").valid).toBe(true);
+    expect(engine.check("products[product].unknown").valid).toBe(false);
   });
 });

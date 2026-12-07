@@ -4,7 +4,7 @@ confX is a generic, embeddable evaluation engine for **configurable products** (
 
 All product logic lives in a declarative YAML **model**: parameters the user chooses, rules that compute values and constraints, and items that become order lines. The engine has no domain knowledge. Whenever a parameter changes, it re-evaluates the whole model and returns a consistent state: values, constraints, conflicts, errors, the next open question, and a priced list of order lines.
 
-> **Status: early implementation.** The specification is complete ([`specs/MISSION.md`](specs/MISSION.md)). Project setup (WP 0) is done, and the CEL expression library has been verified (part of WP 2, see [`specs/cel-verification.md`](specs/cel-verification.md)). The model loader, evaluator, session layer and CLI are **not implemented yet**. API and CLI sections below describe the specified design, not working code.
+> **Status: early implementation.** The specification is complete ([`specs/MISSION.md`](specs/MISSION.md)). Project setup (WP 0), model loading and hashing (WP 1), and the CEL expression environment (WP 2) are implemented. The CEL library gate and table spike are verified (see [`specs/cel-verification.md`](specs/cel-verification.md)). The evaluator, session layer and CLI are **not implemented yet**. API and CLI sections below describe the specified design, not working code.
 
 ## Contents
 
@@ -192,6 +192,8 @@ src/
   core/                   Pure core (confx/core)
     contracts/            Zod schemas for all public outputs: state, result, audit, sessions
     errors.ts             ConfxError with typed codes and details
+    expression.ts         CEL environment, unknown handling, numeric helpers and typed tables
+    model.ts              Model schemas, loader and model/text hashes
     version.ts            engineVersion, supported schema versions
   session/                Session layer (confx), currently re-exports the core
   cli/main.ts             CLI entry point (stub)
@@ -230,8 +232,8 @@ From [`specs/MISSION.md` §9](specs/MISSION.md):
 | WP | Scope | Status |
 |---|---|---|
 | 0 | Project setup, contracts, golden harness | ✅ done |
-| 1 | Model schema and loader, `hashModel` | next |
-| 2 | Expression engine (CEL environment, unknown, numeric helpers) | library verified ✅, engine open |
+| 1 | Model schema and loader, `hashModel` | ✅ done |
+| 2 | Expression engine (CEL environment, unknown, numeric helpers) | ✅ done |
 | 3 | Dependency graph, variable evaluation, sections, next-open-parameter | |
 | 4 | Constraints, conflicts, taint, errors | |
 | 5 | Localization | |
