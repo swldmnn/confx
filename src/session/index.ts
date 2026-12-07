@@ -9,6 +9,7 @@ import {
   buildResult,
   evaluate,
   loadModel,
+  validateModel,
   nextOpenParameter,
   type Model,
   type State,
@@ -105,6 +106,8 @@ async function loadPathModel(modelPath: string): Promise<{ modelText: string; tr
     }
   }
   model = loadModel(modelText, translations);
+  const diagnostics = validateModel(model, translations).filter((entry) => entry.severity === "error");
+  if (diagnostics.length > 0) throw new ConfxError("model_invalid", "Invalid model", { diagnostics });
   return { modelText, translations, model };
 }
 

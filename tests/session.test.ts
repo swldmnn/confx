@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -78,10 +78,31 @@ rules:
 schemaVersion: 1
 modelVersion: "1"
 variables:
-  - {id: text, kind: parameter, type: string, default: x, format: "("}
+  - {id: text, kind: parameter, type: string}
 `);
     const started = await startSession(modelPath, { storeDir, initialValues: { text: "kept" } });
+    const storedPath = join(storeDir, "sessions", `${started.data.sessionId}.json`);
+    const stored = JSON.parse(await readFile(storedPath, "utf8")) as { model: { rules?: unknown[] } };
+    stored.model.rules = [{ target: "text.available", expr: "text == 'kept'" }];
+    const original = JSON.stringify(stored);
+    await writeFile(storedPath, original);
     await expect(resetParameter(started.data.sessionId, "text", { storeDir })).rejects.toThrow();
-    expect((await getState(started.data.sessionId, { storeDir })).data.variables.text?.value).toBe("kept");
+    expect(await readFile(storedPath, "utf8")).toBe(original);
+  });
+
+  test("rejects semantically invalid models before creating a session", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int, default: 10}
+rules:
+  - {target: width.max, expr: 'width + 1'}
+`);
+    await expect(startSession(modelPath, { storeDir }))
+      .rejects.toMatchObject({ code: "model_invalid", details: { diagnostics: expect.arrayContaining([expect.objectContaining({ code: "dependency_cycle" })]) } });
   });
 });
