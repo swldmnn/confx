@@ -265,6 +265,21 @@ rules: [{target: outputValue, expr: '${expression}'}]
     }
   });
 
+  test("distinguishes unsafe YAML integer scalars from finite large floats", () => {
+    const model = (value: string) => `
+schemaVersion: 1
+modelVersion: "1"
+variables: [{id: amount, kind: parameter, type: float, default: ${value}}]
+`;
+    for (const value of ["9007199254740992", "0x20000000000000"]) {
+      expect(() => loadModel(model(value))).toThrow(expect.objectContaining({
+        code: "model_invalid", details: { diagnostics: [expect.objectContaining({ code: "yaml_parse" })] },
+      }));
+    }
+    expect(loadModel(model("9007199254740992.0")).variables[0]?.default).toBe(9007199254740992);
+    expect(loadModel(model("1e21")).variables[0]?.default).toBe(1e21);
+  });
+
   test("hash ignores table source and text paths", () => {
     const a = `
 schemaVersion: 1

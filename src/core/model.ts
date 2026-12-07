@@ -284,6 +284,7 @@ function restrictedYaml(text: string, source: "model" | "translation" = "model",
     version: "1.2",
     schema: "core",
     merge: false,
+    intAsBigInt: true,
   });
 
   const issues: string[] = [];
@@ -317,11 +318,10 @@ function restrictedYaml(text: string, source: "model" | "translation" = "model",
     if (isScalar(current)) {
       if (typeof current.value === "number") {
         if (!Number.isFinite(current.value)) issues.push("Non-finite YAML numbers are not allowed");
-        if (Number.isInteger(current.value) && !Number.isSafeInteger(current.value)) issues.push("YAML integers must be within the safe integer range");
       } else if (typeof current.value === "bigint") {
         if (current.value < BigInt(Number.MIN_SAFE_INTEGER) || current.value > BigInt(Number.MAX_SAFE_INTEGER)) {
           issues.push("YAML integers must be within the safe integer range");
-        }
+        } else current.value = Number(current.value);
       }
     }
   });
