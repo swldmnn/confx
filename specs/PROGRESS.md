@@ -49,6 +49,7 @@ Verified desk result:
 - Evaluator major version is 1; older unfinished sessions require one-time `force` acceptance
 - Guarded assignment, unreachable internal default and unused-internal warnings
 - Translation YAML errors identify the locale; validation diagnostics are deterministically ordered
+- Malformed translation contents are collected across locales rather than stopping at the first
 - Empty YAML nodes and non-integer schema versions produce typed validation diagnostics
 - YAML integer safety checks distinguish integer scalars from finite large floats
 - YAML core tags preserve scalar types while custom tags remain invalid

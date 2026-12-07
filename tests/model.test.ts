@@ -196,6 +196,21 @@ items:
     }
   });
 
+  test("collects and sorts errors from multiple translation contents", () => {
+    try {
+      loadModel(minimal, { en: "name: [\n", de: "name: [\n" });
+      expect.fail("Expected malformed translations to be rejected");
+    } catch (error) {
+      expect(error).toMatchObject({
+        code: "model_invalid",
+        details: { diagnostics: [
+          expect.objectContaining({ source: "translation", locale: "de", code: "yaml_parse" }),
+          expect.objectContaining({ source: "translation", locale: "en", code: "yaml_parse" }),
+        ] },
+      });
+    }
+  });
+
   test("validates required and unused translations without flagging internal or free-form texts", () => {
     const model = `
 schemaVersion: 1

@@ -409,9 +409,18 @@ export function loadModel(yamlText: string, translations: LoadOptions = {}): Mod
   }
 
   const parsedTranslations: Record<string, string> = {};
+  const translationDiagnostics: ValidationDiagnostic[] = [];
   for (const [locale, content] of Object.entries(translations)) {
-    parsedTranslations[locale] = content;
-    parseTranslations(content, locale);
+    try {
+      parseTranslations(content, locale);
+      parsedTranslations[locale] = content;
+    } catch (error) {
+      if (!(error instanceof ConfxError) || error.code !== "model_invalid" || !error.details) throw error;
+      translationDiagnostics.push(...error.details.diagnostics);
+    }
+  }
+  if (translationDiagnostics.length > 0) {
+    throw new ConfxError("model_invalid", "Invalid translations", { diagnostics: sortDiagnostics(translationDiagnostics) });
   }
   Object.defineProperty(model, TEXT_KEY_SYMBOL, {
     value: parsedTranslations,
