@@ -75,6 +75,10 @@ rules:
     expect((await setParameter(id, "features", [], { storeDir })).data.variables.features)
       .toMatchObject({ value: ["a"], source: "default" });
     expect((await getState(id, { storeDir })).data.variables.rate?.value).toBe(1.25);
+    await expect(resetParameter(id, "rate", { storeDir }))
+      .rejects.toMatchObject({ code: "invalid_argument", details: { argument: "rate", reason: "not_parameter" } });
+    await expect(resetParameter(id, "missing", { storeDir }))
+      .rejects.toMatchObject({ code: "unknown_variable", details: { variable: "missing" } });
     await expect(startSession(modelPath, { storeDir, initialValues: { selected: "missing" } }))
       .rejects.toMatchObject({ code: "wrong_value", details: { reason: "invalid_choice" } });
   });

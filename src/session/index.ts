@@ -584,9 +584,9 @@ export async function resetParameter(
   const session = await readSession(sessionId, options);
   if (session.status === "finished") throw new ConfxError("session_finished", "Session is finished", { sessionId, operation: "reset" });
   const observation = await loadCurrentModel(session, options);
-  if (!session.model.variables.some((variable) => variable.id === id && variable.kind === "parameter")) {
-    throw new ConfxError("unknown_variable", `Unknown variable: ${id}`, { variable: id });
-  }
+  const variable = session.model.variables.find((candidate) => candidate.id === id);
+  if (!variable) throw new ConfxError("unknown_variable", `Unknown variable: ${id}`, { variable: id });
+  if (variable.kind !== "parameter") throw new ConfxError("invalid_argument", "Only parameters can be reset", { argument: id, reason: "not_parameter" });
   delete session.inputs[id];
   delete session.inputDefinitions[id];
   const state = sessionState(session, evaluateSession(session), "unfinished", observation.textsChanged);
