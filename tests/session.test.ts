@@ -10,6 +10,10 @@ import {
   resetParameter,
   setParameter,
   startSession,
+  ConfxError,
+  type StoredSession,
+  type SessionStore,
+  type ModelSource,
 } from "../src/session/index.js";
 
 const temporaryDirs: string[] = [];
@@ -297,6 +301,39 @@ rules:
     const modelPath = join(process.cwd(), "tests/golden/core/desk/model.yaml");
     await expect(startSession(modelPath, { storeDir }))
       .rejects.toMatchObject({ code: "storage_error", details: { operation: "save" } });
+  });
+
+  test("supports injected store, source, clock and session id", async () => {
+    let stored: StoredSession | undefined;
+    let saves = 0;
+    const store: SessionStore = {
+      async load(id) {
+        if (!stored || stored.sessionId !== id) throw new ConfxError("session_not_found", "Not found", { sessionId: id });
+        return stored;
+      },
+      async save(session) { stored = structuredClone(session); saves++; },
+      async delete() { stored = undefined; },
+    };
+    let modelText = `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int}
+`;
+    const modelSource: ModelSource = { async load() { return { modelText, translations: {} }; } };
+    const options = { store, modelSource, idGenerator: () => "fixed-id", clock: () => new Date("2026-01-01T00:00:00.000Z") };
+    const started = await startSession("virtual.yaml", options);
+    expect(started.data.sessionId).toBe("fixed-id");
+    expect(stored?.createdAt).toBe("2026-01-01T00:00:00.000Z");
+    await getState("fixed-id", options);
+    expect(saves).toBe(1);
+    modelText = modelText.replace('modelVersion: "1"', 'modelVersion: "2"');
+    await expect(setParameter("fixed-id", "missing", 1, { ...options, force: true }))
+      .rejects.toMatchObject({ code: "unknown_variable" });
+    expect(stored?.acceptedChanges).toEqual([]);
+    await setParameter("fixed-id", "width", 7, { ...options, force: true });
+    expect(stored?.inputs.width).toBe(7);
+    expect(stored?.acceptedChanges).toHaveLength(1);
   });
 
   test("reports wrong input shapes with JSON-safe details and preserves the session", async () => {

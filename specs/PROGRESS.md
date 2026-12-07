@@ -58,6 +58,7 @@ Verified desk result:
 - Calculated values and item data reject invalid types and unsafe integers
 - Conditional item outcomes and checked minor-unit price, line and total exports
 - Flushed JSON session writes via unique temporary-file rename
+- Injectable session store, model source, clock and session ID
 - Start, set, reset, state, next, lines and finish session APIs
 - Constant internal start overrides and empty multiple-choice reset; evaluate mutations before saving
 - Invalid input details distinguish type, non-finite, unsafe and duplicate values and remain JSON-safe
@@ -75,7 +76,7 @@ Verified desk result:
 - Complete WP 4 error and dependency edge-case coverage
 - Complete item status/error propagation and failed-dependency handling
 - Add the model validator's full semantic/cross-field checks
-- Complete session storage/source abstractions and remaining audit behavior
+- Complete remaining session audit and compatibility edge cases
 - Complete CLI argument and exit-code edge cases
 - Add M1 golden cases and verify all mandatory non-table requirements end to end
 

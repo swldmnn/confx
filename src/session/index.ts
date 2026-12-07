@@ -79,11 +79,24 @@ export type StoredSession = {
   snapshotResult?: Result | null;
 };
 
+export interface SessionStore {
+  load(sessionId: string): Promise<StoredSession>;
+  save(session: StoredSession): Promise<void>;
+  delete(sessionId: string): Promise<void>;
+}
+
+export interface ModelSource {
+  load(source: ModelReference): Promise<{ modelText: string; translations: Record<string, string> }>;
+}
+
 export interface StoreOptions {
   storeDir?: string;
+  store?: SessionStore;
+  modelSource?: ModelSource;
   force?: boolean;
   modelPath?: string;
   clock?: () => Date;
+  idGenerator?: () => string;
 }
 
 export interface StartOptions extends StoreOptions {
@@ -115,8 +128,9 @@ function sessionPath(storeDir: string, sessionId: string): string {
 
 async function readSession(sessionId: string, options: StoreOptions): Promise<StoredSession> {
   try {
-    const text = await readFile(sessionPath(defaultStoreDir(options), sessionId), "utf8");
-    const session = JSON.parse(text) as StoredSession;
+    const session = options.store
+      ? structuredClone(await options.store.load(sessionId))
+      : JSON.parse(await readFile(sessionPath(defaultStoreDir(options), sessionId), "utf8")) as StoredSession;
     if (!session.logicHash || !session.textHash || !session.inputDefinitions || !session.engineVersion) {
       const hashes = hashModel(session.modelText, session.translations);
       session.logicHash = hashes.logicHash;
@@ -138,10 +152,44 @@ async function readSession(sessionId: string, options: StoreOptions): Promise<St
     session.schemaVersion ??= session.model.schemaVersion;
     return session;
   } catch (error) {
+    if (error instanceof ConfxError) throw error;
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new ConfxError("session_not_found", `Session not found: ${sessionId}`, { sessionId });
     }
     throw new ConfxError("storage_error", "Could not load session", { sessionId, operation: "load" });
+  }
+}
+
+export class JsonSessionStore implements SessionStore {
+  constructor(private readonly storeDir: string) {}
+
+  load(sessionId: string): Promise<StoredSession> {
+    return readSession(sessionId, { storeDir: this.storeDir });
+  }
+
+  save(session: StoredSession): Promise<void> {
+    return writeSession(this.storeDir, session);
+  }
+
+  async delete(sessionId: string): Promise<void> {
+    try {
+      await unlink(sessionPath(this.storeDir, sessionId));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        throw new ConfxError("session_not_found", `Session not found: ${sessionId}`, { sessionId });
+      }
+      throw new ConfxError("storage_error", "Could not delete session", { sessionId, operation: "delete" });
+    }
+  }
+}
+
+async function saveSession(session: StoredSession, options: StoreOptions): Promise<void> {
+  if (!options.store) return writeSession(defaultStoreDir(options), session);
+  try {
+    await options.store.save(session);
+  } catch (error) {
+    if (error instanceof ConfxError) throw error;
+    throw new ConfxError("storage_error", "Could not save session", { sessionId: session.sessionId, operation: "save" });
   }
 }
 
@@ -174,7 +222,7 @@ async function writeSession(storeDir: string, session: StoredSession): Promise<v
   }
 }
 
-async function loadPathModel(modelPath: string): Promise<{ modelText: string; translations: Record<string, string>; model: Model }> {
+async function readPathModel(modelPath: string): Promise<{ modelText: string; translations: Record<string, string> }> {
   const absolute = isAbsolute(modelPath) ? modelPath : resolve(modelPath);
   let modelText: string;
   try {
@@ -206,15 +254,36 @@ async function loadPathModel(modelPath: string): Promise<{ modelText: string; tr
       }
     }
   }
-  model = loadModel(modelText, translations);
+  return { modelText, translations };
+}
+
+export class FileModelSource implements ModelSource {
+  async load(source: ModelReference): Promise<{ modelText: string; translations: Record<string, string> }> {
+    if (source.kind === "embedded") return { modelText: source.model, translations: source.translations };
+    return readPathModel(source.path);
+  }
+}
+
+async function loadSource(source: ModelReference, modelSource: ModelSource = new FileModelSource()): Promise<{ modelText: string; translations: Record<string, string>; model: Model }> {
+  let contents: { modelText: string; translations: Record<string, string> };
+  try {
+    contents = await modelSource.load(source);
+  } catch (error) {
+    if (error instanceof ConfxError) throw error;
+    throw new ConfxError("model_source_error", "Could not read model source", {
+      path: source.kind === "path" ? source.path : "<embedded>", operation: "read",
+    });
+  }
+  const { modelText, translations } = contents;
+  const model = loadModel(modelText, translations);
   const diagnostics = validateModel(model, translations);
   if (diagnostics.some((entry) => entry.severity === "error")) throw new ConfxError("model_invalid", "Invalid model", { diagnostics });
   return { modelText, translations, model };
 }
 
-export async function validateModelFile(modelPath: string): Promise<SessionResponse<ValidationData>> {
+export async function validateModelFile(modelPath: string, options: Pick<StoreOptions, "modelSource"> = {}): Promise<SessionResponse<ValidationData>> {
   try {
-    const { model, translations } = await loadPathModel(modelPath);
+    const { model, translations } = await loadSource({ kind: "path", path: resolve(modelPath) }, options.modelSource);
     const diagnostics = validateModel(model, translations);
     return { data: { valid: !diagnostics.some((entry) => entry.severity === "error"), diagnostics }, notices: [] };
   } catch (error) {
@@ -266,14 +335,7 @@ async function loadCurrentModel(session: StoredSession, options: StoreOptions): 
   const source: ModelReference = options.modelPath === undefined
     ? session.modelSource
     : { kind: "path", path: resolve(options.modelPath) };
-  let loaded: { modelText: string; translations: Record<string, string>; model: Model };
-  if (source.kind === "path") loaded = await loadPathModel(source.path);
-  else {
-    const model = loadModel(source.model, source.translations);
-    const diagnostics = validateModel(model, source.translations).filter((entry) => entry.severity === "error");
-    if (diagnostics.length > 0) throw new ConfxError("model_invalid", "Invalid model", { diagnostics });
-    loaded = { modelText: source.model, translations: source.translations, model };
-  }
+  const loaded = await loadSource(source, options.modelSource);
   const sourceChanged = JSON.stringify(source) !== JSON.stringify(session.modelSource);
   const hashes = hashModel(loaded.modelText, loaded.translations);
   const stored = { logicHash: session.logicHash, modelVersion: session.modelVersion, engineVersion: session.engineVersion };
@@ -331,7 +393,7 @@ export async function startSession(
   modelPath: string,
   options: StartOptions = {},
 ): Promise<SessionResponse<{ sessionId: string; state: SessionState }>> {
-  const loaded = await loadPathModel(modelPath);
+  const loaded = await loadSource({ kind: "path", path: resolve(modelPath) }, options.modelSource);
   const inputs: Record<string, unknown> = {};
   for (const [id, value] of Object.entries(options.initialValues ?? {})) {
     const variable = loaded.model.variables.find((candidate) => candidate.id === id);
@@ -359,7 +421,7 @@ export async function startSession(
     }
   }
 
-  const sessionId = randomUUID();
+  const sessionId = options.idGenerator?.() ?? randomUUID();
   const hashes = hashModel(loaded.modelText, loaded.translations);
   const createdAt = timestamp(options);
   const session: StoredSession = {
@@ -382,9 +444,8 @@ export async function startSession(
     updatedAt: createdAt,
     status: "unfinished",
   };
-  const storeDir = defaultStoreDir(options);
   const state = sessionState(session, evaluateSession(session));
-  await writeSession(storeDir, session);
+  await saveSession(session, options);
   return {
     data: { sessionId, state },
     notices: [],
@@ -481,7 +542,7 @@ async function updateParameter(
   }
   const state = sessionState(session, evaluateSession(session), "unfinished", observation.textsChanged);
   session.updatedAt = timestamp(options);
-  await writeSession(defaultStoreDir(options), session);
+  await saveSession(session, options);
   return { data: state, notices: observation.notices };
 }
 
@@ -500,7 +561,7 @@ export async function resetParameter(
   delete session.inputDefinitions[id];
   const state = sessionState(session, evaluateSession(session), "unfinished", observation.textsChanged);
   session.updatedAt = timestamp(options);
-  await writeSession(defaultStoreDir(options), session);
+  await saveSession(session, options);
   return { data: state, notices: observation.notices };
 }
 
@@ -512,7 +573,7 @@ function checkFinishedOptions(options: StoreOptions): void {
 async function saveObservedChanges(session: StoredSession, options: StoreOptions, changed: boolean): Promise<void> {
   if (!changed) return;
   session.updatedAt = timestamp(options);
-  await writeSession(defaultStoreDir(options), session);
+  await saveSession(session, options);
 }
 
 export async function getState(sessionId: string, options: ReadOptions = {}): Promise<SessionResponse<SessionState>> {
@@ -610,6 +671,6 @@ export async function finishSession(
   };
   delete session.snapshotState;
   delete session.snapshotResult;
-  await writeSession(defaultStoreDir(options), session);
+  await saveSession(session, options);
   return { data: { finished: true, state: finishedState, result }, notices: observation.notices };
 }
