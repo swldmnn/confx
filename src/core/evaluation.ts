@@ -58,12 +58,8 @@ function astRefs(value: unknown, model: Model, found: Set<string>): void {
 
 export function expressionReferences(model: Model, expression: string): string[] {
   const found = new Set<string>();
-  try {
-    const ast = createExpressionEnvironment(model).environment.parse(expression).ast;
-    astRefs(ast, model, found);
-  } catch {
-    return [];
-  }
+  const ast = createExpressionEnvironment(model).environment.parse(expression).ast;
+  astRefs(ast, model, found);
   return model.variables.filter((variable) => found.has(variable.id)).map((variable) => variable.id);
 }
 
@@ -107,7 +103,7 @@ export function compileDependencyGraph(model: Model): DependencyGraph {
 
   for (const rule of model.rules ?? []) {
     for (const expression of [rule.when, rule.expr]) {
-      if (!expression) continue;
+      if (expression === undefined) continue;
       for (const variableId of expressionReferences(model, expression)) {
         addEdge(rule.target, `${variableId}`);
       }

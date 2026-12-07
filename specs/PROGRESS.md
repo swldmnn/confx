@@ -54,6 +54,7 @@ Verified desk result:
 - CEL environment, strict helpers and typed table support
 - Target graph, rule selection, effective values and sections
 - Effective-availability and default-validation graph edges apply only to parameters
+- Invalid CEL cannot silently produce an empty dependency list
 - State exposes declared rule targets and question-ordered mandatory blockers
 - Optional choice state fields are omitted when not applicable, including in core responses
 - Conflicts, errors and warning arrays are ordered before blocker indexes are assigned

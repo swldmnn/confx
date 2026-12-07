@@ -42,6 +42,17 @@ describe("WP3 variable evaluation", () => {
     expect(result.state.completion.canFinish).toBe(false);
   });
 
+  test("does not construct a dependency graph from an invalid expression", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables: [{id: outputValue, kind: output, type: int}]
+rules: [{target: outputValue, expr: '1 +'}]
+`);
+    expect(() => compileDependencyGraph(model)).toThrow();
+    expect(() => compileDependencyGraph({ ...model, rules: [{ target: "outputValue", expr: "" }] })).toThrow();
+  });
+
   describe("parameter default rejection", () => {
     const model = loadModel(`
   schemaVersion: 1
