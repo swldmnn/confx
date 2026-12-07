@@ -345,6 +345,23 @@ items:
     expect(result.state.completion.blockers).toEqual([expect.objectContaining({ kind: "error", ref: "broken" })]);
   });
 
+  test("item origins follow value-node dependencies rather than all variable attributes", () => {
+    const model = (withDefault: boolean) => loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: limit, kind: parameter, type: int}
+  - {id: width, kind: parameter, type: int${withDefault ? ", default: 10" : ""}}
+rules:
+  - {target: width.max, expr: 'limit'}
+pricing: {currency: EUR}
+items:
+  - {id: item, article: 'string(width)', price: '1.0'}
+`);
+    expect(evaluate(model(false), { limit: 20, width: 10 }).positions[0]?.origin).toEqual(["width"]);
+    expect(evaluate(model(true), { limit: 20, width: 10 }).positions[0]?.origin).toEqual(["limit", "width"]);
+  });
+
   test("preserves float inputs and defaults while rounding calculated values", () => {
     const model = loadModel(`
 schemaVersion: 1

@@ -875,16 +875,12 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     }
     const originQueue = [...origin];
     while (originQueue.length > 0) {
-      const variableId = originQueue.shift();
-      if (!variableId) break;
-      for (const target of graph.nodes) {
-        if (target === variableId || target.startsWith(`${variableId}.`)) {
-          for (const dependency of graph.edges.get(target) ?? []) {
-            if (model.variables.some((variable) => variable.id === dependency) && !origin.has(dependency)) {
-              origin.add(dependency);
-              originQueue.push(dependency);
-            }
-          }
+      const target = originQueue.shift();
+      if (!target) break;
+      for (const dependency of graph.edges.get(target) ?? []) {
+        if (!origin.has(dependency)) {
+          origin.add(dependency);
+          originQueue.push(dependency);
         }
       }
     }

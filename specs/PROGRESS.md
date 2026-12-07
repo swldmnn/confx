@@ -51,6 +51,7 @@ Verified desk result:
 - Parameter availability, bounds, pattern and choice conflicts; default rejection for static choices and bounds
 - Inconsistent effective bounds are reported without hiding or blaming user input
 - Conflict provenance and target-level static taint propagation
+- Item origins follow effective-value graph dependencies
 - Static error-derived flags and graph-based relevance for variable-target errors
 - Failed value causes propagate through unknowns to item outcomes without duplicate diagnostics
 - Calculated values and item data reject invalid types and unsafe integers
