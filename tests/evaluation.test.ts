@@ -32,6 +32,8 @@ describe("WP3 variable evaluation", () => {
     expect(result.state.variables.depth?.value).toBe(60);
     expect(result.state.variables.depth?.source).toBe("default");
     expect(result.state.variables.depth?.status).toBe("known");
+    expect(Object.hasOwn(result.state.variables.depth!, "choices")).toBe(false);
+    expect(Object.hasOwn(result.state.variables.depth!, "choicesFrom")).toBe(false);
     expect(result.state.variables.area?.status).toBe("unknown");
     expect(result.state.targets["width.max"]?.status).toBe("undecided");
     expect(result.state.completion.canFinish).toBe(false);

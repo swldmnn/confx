@@ -230,12 +230,6 @@
       "variables": {
         "area": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "area.description",
           "errorDerived": false,
           "id": "area",
@@ -254,12 +248,6 @@
         },
         "depth": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "depth.description",
           "errorDerived": false,
           "id": "depth",
@@ -278,12 +266,6 @@
         },
         "deskArticle": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "deskArticle.description",
           "errorDerived": false,
           "id": "deskArticle",
@@ -302,12 +284,6 @@
         },
         "isPremium": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "isPremium.description",
           "errorDerived": false,
           "id": "isPremium",
@@ -338,9 +314,6 @@
               "nameKey": "material.choices.steel"
             }
           ],
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "material.description",
           "errorDerived": false,
           "id": "material",
@@ -359,12 +332,6 @@
         },
         "premiumArticle": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "premiumArticle.description",
           "errorDerived": false,
           "id": "premiumArticle",
@@ -383,12 +350,6 @@
         },
         "pricePerCm": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "pricePerCm.description",
           "errorDerived": false,
           "id": "pricePerCm",
@@ -407,12 +368,6 @@
         },
         "width": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "width.description",
           "errorDerived": false,
           "id": "width",
@@ -508,12 +463,6 @@
       "variables": {
         "area": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "area.description",
           "errorDerived": false,
           "id": "area",
@@ -532,12 +481,6 @@
         },
         "depth": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "depth.description",
           "errorDerived": false,
           "id": "depth",
@@ -556,12 +499,6 @@
         },
         "deskArticle": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "deskArticle.description",
           "errorDerived": false,
           "id": "deskArticle",
@@ -580,12 +517,6 @@
         },
         "isPremium": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "isPremium.description",
           "errorDerived": false,
           "id": "isPremium",
@@ -616,9 +547,6 @@
               "nameKey": "material.choices.steel"
             }
           ],
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "material.description",
           "errorDerived": false,
           "id": "material",
@@ -637,12 +565,6 @@
         },
         "premiumArticle": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "premiumArticle.description",
           "errorDerived": false,
           "id": "premiumArticle",
@@ -661,12 +583,6 @@
         },
         "pricePerCm": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "pricePerCm.description",
           "errorDerived": false,
           "id": "pricePerCm",
@@ -685,12 +601,6 @@
         },
         "width": {
           "available": true,
-          "choices": {
-            "$undefined": true
-          },
-          "choicesFrom": {
-            "$undefined": true
-          },
           "descriptionKey": "width.description",
           "errorDerived": false,
           "id": "width",
@@ -716,12 +626,6 @@
     "op": "nextOpenParameter",
     "value": {
       "available": true,
-      "choices": {
-        "$undefined": true
-      },
-      "choicesFrom": {
-        "$undefined": true
-      },
       "descriptionKey": "width.description",
       "errorDerived": false,
       "id": "width",

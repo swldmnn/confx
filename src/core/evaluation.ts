@@ -352,12 +352,14 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       available: true,
       min: null,
       max: null,
-      choices: variable.choices?.map((choice) => ({
-        id: choice.id,
-        nameKey: choice.nameKey ?? `${variable.id}.choices.${choice.id}`,
-        available: true,
-      })),
-      choicesFrom: variable.choicesFrom?.table,
+      ...(variable.choices === undefined ? {} : {
+        choices: variable.choices.map((choice) => ({
+          id: choice.id,
+          nameKey: choice.nameKey ?? `${variable.id}.choices.${choice.id}`,
+          available: true,
+        })),
+      }),
+      ...(variable.choicesFrom === undefined ? {} : { choicesFrom: variable.choicesFrom.table }),
       tainted: false,
       errorDerived: false,
     };
