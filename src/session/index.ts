@@ -8,6 +8,8 @@ import {
   ConfxError,
   buildResult,
   evaluate,
+  engineVersion,
+  hashModel,
   loadModel,
   validateModel,
   nextOpenParameter,
@@ -19,6 +21,11 @@ import {
   type Result,
   type Blocker,
   type Value,
+  type Variable,
+  type InputDefinition,
+  type InputIncompatibility,
+  type AcceptedChange,
+  type SessionNotice,
 } from "../core/index.js";
 
 export type StoredSession = {
@@ -28,6 +35,14 @@ export type StoredSession = {
   translations: Record<string, string>;
   model: Model;
   inputs: Record<string, unknown>;
+  inputDefinitions: Record<string, InputDefinition>;
+  logicHash: string;
+  textHash: string;
+  modelVersion: string;
+  engineVersion: string;
+  acceptedChanges: AcceptedChange[];
+  createdAt: string;
+  updatedAt: string;
   status: "unfinished" | "finished";
   snapshotState: SessionState | null;
   snapshotResult: Result | null;
@@ -35,6 +50,8 @@ export type StoredSession = {
 
 export interface StoreOptions {
   storeDir?: string;
+  force?: boolean;
+  clock?: () => Date;
 }
 
 export interface StartOptions extends StoreOptions {
@@ -49,6 +66,17 @@ function defaultStoreDir(options: StoreOptions): string {
   return resolve(options.storeDir ?? process.env.CONFX_STORE ?? ".confx");
 }
 
+function timestamp(options: StoreOptions): string {
+  return (options.clock?.() ?? new Date()).toISOString();
+}
+
+function inputDefinition(variable: Variable): InputDefinition {
+  if (variable.kind !== "parameter" && variable.kind !== "internal") {
+    throw new ConfxError("invalid_argument", "Calculated values cannot be inputs", { argument: variable.id, reason: "not_input" });
+  }
+  return { kind: variable.kind, type: variable.type, multiple: variable.multiple ?? false };
+}
+
 function sessionPath(storeDir: string, sessionId: string): string {
   return resolve(storeDir, "sessions", `${sessionId}.json`);
 }
@@ -56,7 +84,23 @@ function sessionPath(storeDir: string, sessionId: string): string {
 async function readSession(sessionId: string, options: StoreOptions): Promise<StoredSession> {
   try {
     const text = await readFile(sessionPath(defaultStoreDir(options), sessionId), "utf8");
-    return JSON.parse(text) as StoredSession;
+    const session = JSON.parse(text) as StoredSession;
+    if (!session.logicHash || !session.textHash || !session.inputDefinitions || !session.engineVersion) {
+      const hashes = hashModel(session.modelText, session.translations);
+      session.logicHash = hashes.logicHash;
+      session.textHash = hashes.textHash;
+      session.modelVersion = session.model.modelVersion;
+      session.engineVersion = "0.0.0";
+      session.inputDefinitions = Object.fromEntries(Object.keys(session.inputs).map((id) => {
+        const variable = session.model.variables.find((candidate) => candidate.id === id);
+        if (!variable) throw new Error(`Missing input definition: ${id}`);
+        return [id, inputDefinition(variable)];
+      }));
+      session.acceptedChanges = [];
+      session.createdAt = session.createdAt ?? timestamp(options);
+      session.updatedAt = session.updatedAt ?? session.createdAt;
+    }
+    return session;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new ConfxError("session_not_found", `Session not found: ${sessionId}`, { sessionId });
@@ -136,6 +180,7 @@ function sessionState(
   session: StoredSession,
   state: State,
   status: "unfinished" | "finished" = "unfinished",
+  textsChanged = false,
 ): SessionState {
   if (session.status === "finished" && session.snapshotState) return session.snapshotState;
   return {
@@ -144,8 +189,12 @@ function sessionState(
     model: session.model.model ?? null,
     status,
     modelVersion: session.model.modelVersion,
-    flags: { modelChanged: false, engineChanged: false, textsChanged: false },
-    acceptedChanges: [],
+    flags: {
+      modelChanged: session.acceptedChanges.some((change) => change.from.logicHash !== change.to.logicHash),
+      engineChanged: session.acceptedChanges.some((change) => change.from.engineVersion.split(".")[0] !== change.to.engineVersion.split(".")[0]),
+      textsChanged,
+    },
+    acceptedChanges: session.acceptedChanges,
     data: null,
     dataChanges: [],
   };
@@ -153,6 +202,56 @@ function sessionState(
 
 function evaluateSession(session: StoredSession): State {
   return evaluate(session.model, session.inputs).state;
+}
+
+async function loadCurrentModel(session: StoredSession, options: StoreOptions): Promise<{ notices: SessionNotice[]; changed: boolean; textsChanged: boolean }> {
+  const loaded = await loadPathModel(session.modelPath);
+  const hashes = hashModel(loaded.modelText, loaded.translations);
+  const stored = { logicHash: session.logicHash, modelVersion: session.modelVersion, engineVersion: session.engineVersion };
+  const current = { logicHash: hashes.logicHash, modelVersion: loaded.model.modelVersion, engineVersion };
+  const logicChanged = stored.logicHash !== current.logicHash;
+  const majorChanged = stored.engineVersion.split(".")[0] !== current.engineVersion.split(".")[0];
+  if (logicChanged) {
+    const incompatible: InputIncompatibility[] = [];
+    for (const [id, value] of Object.entries(session.inputs)) {
+      const variable = loaded.model.variables.find((candidate) => candidate.id === id);
+      const previous = session.inputDefinitions[id];
+      let reason: InputIncompatibility["reason"] | undefined;
+      if (!variable) reason = "unknown_variable";
+      else if (!previous || variable.kind !== previous.kind || (variable.kind === "internal" && loaded.model.rules?.some((rule) => rule.target === id))) reason = "kind_changed";
+      else if (variable.type !== previous.type || (variable.multiple ?? false) !== previous.multiple) reason = "type_changed";
+      else if (variable.kind === "internal" && variable.type === "choice") {
+        const choices = Array.isArray(value) ? value : [value];
+        if (choices.some((id) => !variable.choices?.some((choice) => choice.id === id))) reason = "invalid_choice";
+      }
+      if (reason) incompatible.push({ variable: id, reason });
+    }
+    if (incompatible.length) throw new ConfxError("incompatible_inputs", "Stored inputs are incompatible with the model", { inputs: incompatible });
+  }
+  if (logicChanged && !options.force) throw new ConfxError("model_changed", "Model changed; force is required", { stored, current });
+  if (majorChanged && !options.force) throw new ConfxError("engine_changed", "Engine major version changed; force is required", { stored, current });
+  const textsChanged = session.textHash !== hashes.textHash;
+  const notices: SessionNotice[] = [];
+  if (textsChanged) notices.push({ kind: "texts_changed", fromHash: session.textHash, toHash: hashes.textHash });
+  if (!majorChanged && session.engineVersion !== engineVersion) {
+    notices.push({ kind: "engine_version_changed", fromVersion: session.engineVersion, toVersion: engineVersion });
+  }
+  if (logicChanged || majorChanged) {
+    session.acceptedChanges.push({ at: timestamp(options), from: stored, to: current });
+    session.inputDefinitions = Object.fromEntries(Object.keys(session.inputs).map((id) => {
+      const variable = loaded.model.variables.find((candidate) => candidate.id === id)!;
+      return [id, inputDefinition(variable)];
+    }));
+  }
+  const changed = logicChanged || textsChanged || session.engineVersion !== engineVersion;
+  session.model = loaded.model;
+  session.modelText = loaded.modelText;
+  session.translations = loaded.translations;
+  session.logicHash = hashes.logicHash;
+  session.textHash = hashes.textHash;
+  session.modelVersion = loaded.model.modelVersion;
+  session.engineVersion = engineVersion;
+  return { notices, changed, textsChanged };
 }
 
 export async function startSession(
@@ -188,6 +287,8 @@ export async function startSession(
   }
 
   const sessionId = randomUUID();
+  const hashes = hashModel(loaded.modelText, loaded.translations);
+  const createdAt = timestamp(options);
   const session: StoredSession = {
     sessionId,
     modelPath: isAbsolute(modelPath) ? modelPath : resolve(modelPath),
@@ -195,6 +296,13 @@ export async function startSession(
     translations: loaded.translations,
     model: loaded.model,
     inputs,
+    inputDefinitions: Object.fromEntries(Object.keys(inputs).map((id) => [id, inputDefinition(loaded.model.variables.find((variable) => variable.id === id)!)])),
+    ...hashes,
+    modelVersion: loaded.model.modelVersion,
+    engineVersion,
+    acceptedChanges: [],
+    createdAt,
+    updatedAt: createdAt,
     status: "unfinished",
     snapshotState: null,
     snapshotResult: null,
@@ -278,15 +386,22 @@ export async function setParameter(
 ): Promise<SessionResponse<SessionState>> {
   const session = await readSession(sessionId, options);
   if (session.status === "finished") throw new ConfxError("session_finished", "Session is finished", { sessionId, operation: "set" });
+  const observation = await loadCurrentModel(session, options);
   const variable = session.model.variables.find((candidate) => candidate.id === id);
   if (!variable) throw new ConfxError("unknown_variable", `Unknown variable: ${id}`, { variable: id });
   if (variable.kind !== "parameter") throw new ConfxError("invalid_argument", "Only parameters can be set", { argument: id, reason: "not_parameter" });
   validateInputFor(variable, value);
-  if (variable.type === "choice" && variable.multiple && Array.isArray(value) && value.length === 0) delete session.inputs[id];
-  else session.inputs[id] = value;
-  const state = sessionState(session, evaluateSession(session));
+  if (variable.type === "choice" && variable.multiple && Array.isArray(value) && value.length === 0) {
+    delete session.inputs[id];
+    delete session.inputDefinitions[id];
+  } else {
+    session.inputs[id] = value;
+    session.inputDefinitions[id] = inputDefinition(variable);
+  }
+  const state = sessionState(session, evaluateSession(session), "unfinished", observation.textsChanged);
+  session.updatedAt = timestamp(options);
   await writeSession(defaultStoreDir(options), session);
-  return { data: state, notices: [] };
+  return { data: state, notices: observation.notices };
 }
 
 export async function resetParameter(
@@ -296,21 +411,38 @@ export async function resetParameter(
 ): Promise<SessionResponse<SessionState>> {
   const session = await readSession(sessionId, options);
   if (session.status === "finished") throw new ConfxError("session_finished", "Session is finished", { sessionId, operation: "reset" });
+  const observation = await loadCurrentModel(session, options);
   if (!session.model.variables.some((variable) => variable.id === id && variable.kind === "parameter")) {
     throw new ConfxError("unknown_variable", `Unknown variable: ${id}`, { variable: id });
   }
   delete session.inputs[id];
-  const state = sessionState(session, evaluateSession(session));
+  delete session.inputDefinitions[id];
+  const state = sessionState(session, evaluateSession(session), "unfinished", observation.textsChanged);
+  session.updatedAt = timestamp(options);
   await writeSession(defaultStoreDir(options), session);
-  return { data: state, notices: [] };
+  return { data: state, notices: observation.notices };
+}
+
+function checkFinishedOptions(options: StoreOptions): void {
+  if (options.force) throw new ConfxError("invalid_argument", "Cannot force a finished session", { argument: "force", reason: "session_finished" });
+}
+
+async function saveObservedChanges(session: StoredSession, options: StoreOptions, changed: boolean): Promise<void> {
+  if (!changed) return;
+  session.updatedAt = timestamp(options);
+  await writeSession(defaultStoreDir(options), session);
 }
 
 export async function getState(sessionId: string, options: ReadOptions = {}): Promise<SessionResponse<SessionState>> {
   const session = await readSession(sessionId, options);
   if (session.status === "finished" && session.snapshotState) {
+    checkFinishedOptions(options);
     return { data: session.snapshotState, notices: [] };
   }
-  return { data: sessionState(session, evaluateSession(session)), notices: [] };
+  const observation = await loadCurrentModel(session, options);
+  const state = sessionState(session, evaluateSession(session), "unfinished", observation.textsChanged);
+  await saveObservedChanges(session, options, observation.changed);
+  return { data: state, notices: observation.notices };
 }
 
 export async function getNextOpenParameter(
@@ -318,23 +450,34 @@ export async function getNextOpenParameter(
   options: StoreOptions & { includeOptional?: boolean } = {},
 ): Promise<SessionResponse<VariableState | null>> {
   const session = await readSession(sessionId, options);
-  if (session.status === "finished" && session.snapshotState) return { data: null, notices: [] };
+  if (session.status === "finished" && session.snapshotState) {
+    checkFinishedOptions(options);
+    return { data: null, notices: [] };
+  }
+  const observation = await loadCurrentModel(session, options);
   const evaluation = evaluate(session.model, session.inputs);
+  await saveObservedChanges(session, options, observation.changed);
   return {
     data: nextOpenParameter(
       session.model,
       evaluation,
       options.includeOptional === undefined ? {} : { includeOptional: options.includeOptional },
     ),
-    notices: [],
+    notices: observation.notices,
   };
 }
 
 export async function getOrderLines(sessionId: string, options: ReadOptions = {}): Promise<SessionResponse<Result>> {
   const session = await readSession(sessionId, options);
-  if (session.status === "finished" && session.snapshotResult) return { data: session.snapshotResult, notices: [] };
+  if (session.status === "finished" && session.snapshotResult) {
+    checkFinishedOptions(options);
+    return { data: session.snapshotResult, notices: [] };
+  }
+  const observation = await loadCurrentModel(session, options);
   const evaluation = evaluate(session.model, session.inputs);
-  return { data: buildResult(session.model, evaluation, "provisional"), notices: [] };
+  const result = buildResult(session.model, evaluation, "provisional");
+  await saveObservedChanges(session, options, observation.changed);
+  return { data: result, notices: observation.notices };
 }
 
 export async function finishSession(
@@ -343,22 +486,24 @@ export async function finishSession(
 ): Promise<SessionResponse<{ finished: true; state: SessionState; result: Result } | { finished: false; state: SessionState; blockers: Blocker[] }>> {
   const session = await readSession(sessionId, options);
   if (session.status === "finished") throw new ConfxError("session_finished", "Session is finished", { sessionId, operation: "finish" });
+  const observation = await loadCurrentModel(session, options);
   const evaluation = evaluate(session.model, session.inputs);
   const state = evaluation.state;
   if (!state.completion.canFinish) {
-    const responseState = sessionState(session, state);
-    return { data: { finished: false, state: responseState, blockers: state.completion.blockers }, notices: [] };
+    const responseState = sessionState(session, state, "unfinished", observation.textsChanged);
+    return { data: { finished: false, state: responseState, blockers: state.completion.blockers }, notices: observation.notices };
   }
 
   const result = buildResult(session.model, evaluation, "final");
   const finishedState: SessionState = {
-    ...sessionState(session, state, "finished"),
+    ...sessionState(session, state, "finished", observation.textsChanged),
     status: "finished",
     completion: { canFinish: true, blockers: [] },
   };
   session.status = "finished";
-  session.snapshotState = finishedState;
+  session.snapshotState = { ...finishedState, flags: { ...finishedState.flags, textsChanged: false } };
   session.snapshotResult = result;
+  session.updatedAt = timestamp(options);
   await writeSession(defaultStoreDir(options), session);
-  return { data: { finished: true, state: finishedState, result }, notices: [] };
+  return { data: { finished: true, state: finishedState, result }, notices: observation.notices };
 }

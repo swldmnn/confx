@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -70,7 +70,7 @@ rules:
       .rejects.toMatchObject({ code: "wrong_value", details: { reason: "invalid_choice" } });
   });
 
-  test("does not save a reset when evaluation fails", async () => {
+  test("does not save a failed command after a forced model observation", async () => {
     const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
     temporaryDirs.push(storeDir);
     const modelPath = join(storeDir, "model.yaml");
@@ -82,12 +82,126 @@ variables:
 `);
     const started = await startSession(modelPath, { storeDir, initialValues: { text: "kept" } });
     const storedPath = join(storeDir, "sessions", `${started.data.sessionId}.json`);
-    const stored = JSON.parse(await readFile(storedPath, "utf8")) as { model: { rules?: unknown[] } };
-    stored.model.rules = [{ target: "text.available", expr: "text == 'kept'" }];
-    const original = JSON.stringify(stored);
-    await writeFile(storedPath, original);
-    await expect(resetParameter(started.data.sessionId, "text", { storeDir })).rejects.toThrow();
+    const original = await readFile(storedPath, "utf8");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "2"
+variables:
+  - {id: text, kind: parameter, type: string}
+`);
+    await expect(resetParameter(started.data.sessionId, "missing", { storeDir, force: true }))
+      .rejects.toMatchObject({ code: "unknown_variable" });
     expect(await readFile(storedPath, "utf8")).toBe(original);
+  });
+
+  test("requires one-time acceptance of a changed model and rejects incompatible inputs", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    const model = (version: string, type: string, max = "") => `
+schemaVersion: 1
+modelVersion: "${version}"
+variables:
+  - {id: width, kind: parameter, type: ${type}${max}}
+`;
+    await writeFile(modelPath, model("1", "int"));
+    const started = await startSession(modelPath, { storeDir, initialValues: { width: 10 } });
+    const id = started.data.sessionId;
+    const path = join(storeDir, "sessions", `${id}.json`);
+    const original = await readFile(path, "utf8");
+    expect((await getState(id, { storeDir })).data.variables.width?.value).toBe(10);
+    expect(await readFile(path, "utf8")).toBe(original);
+    await writeFile(modelPath, model("2", "int", ", max: 5"));
+    await expect(getState(id, { storeDir })).rejects.toMatchObject({ code: "model_changed" });
+    expect(await readFile(path, "utf8")).toBe(original);
+    const accepted = await getState(id, { storeDir, force: true });
+    expect(accepted.data.flags.modelChanged).toBe(true);
+    expect(accepted.data.acceptedChanges).toHaveLength(1);
+    expect(accepted.data.conflicts).toContainEqual(expect.objectContaining({ variable: "width", kind: "out_of_range" }));
+    expect((await getState(id, { storeDir })).data.acceptedChanges).toHaveLength(1);
+    const acceptedFile = await readFile(path, "utf8");
+    await writeFile(modelPath, model("3", "string"));
+    await expect(getState(id, { storeDir, force: true })).rejects.toMatchObject({
+      code: "incompatible_inputs", details: { inputs: [{ variable: "width", reason: "type_changed" }] },
+    });
+    expect(await readFile(path, "utf8")).toBe(acceptedFile);
+  });
+
+  test("observes text changes once and serves finished sessions without the model file", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    const translationPath = join(storeDir, "en.yaml");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "1"
+defaultLocale: en
+translations: {en: en.yaml}
+variables:
+  - {id: width, kind: parameter, type: int}
+`);
+    await writeFile(translationPath, "width.name: Width\n");
+    const id = (await startSession(modelPath, { storeDir })).data.sessionId;
+    await writeFile(translationPath, "width.name: Length\n");
+    const observed = await getState(id, { storeDir });
+    expect(observed.data.flags.textsChanged).toBe(true);
+    expect(observed.notices).toEqual([expect.objectContaining({ kind: "texts_changed" })]);
+    expect((await getState(id, { storeDir })).notices).toEqual([]);
+    await writeFile(translationPath, "width.name: Size\n");
+    const finished = await finishSession(id, { storeDir });
+    expect(finished.data.finished).toBe(true);
+    expect(finished.data.state.flags.textsChanged).toBe(true);
+    expect(finished.notices).toEqual([expect.objectContaining({ kind: "texts_changed" })]);
+    await unlink(modelPath);
+    await unlink(translationPath);
+    const state = await getState(id, { storeDir });
+    expect(state.data.flags.textsChanged).toBe(false);
+    expect(state.notices).toEqual([]);
+    await expect(getState(id, { storeDir, force: true })).rejects.toMatchObject({ code: "invalid_argument" });
+  });
+
+  test("observes engine version changes once and requires force for a major change", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(process.cwd(), "tests/golden/core/desk/model.yaml");
+    const id = (await startSession(modelPath, { storeDir })).data.sessionId;
+    const path = join(storeDir, "sessions", `${id}.json`);
+    const stored = JSON.parse(await readFile(path, "utf8")) as { engineVersion: string };
+    stored.engineVersion = "0.0.1";
+    await writeFile(path, JSON.stringify(stored));
+    const observed = await getState(id, { storeDir });
+    expect(observed.notices).toEqual([{ kind: "engine_version_changed", fromVersion: "0.0.1", toVersion: "0.0.0" }]);
+    expect(observed.data.flags.engineChanged).toBe(false);
+    expect((await getState(id, { storeDir })).notices).toEqual([]);
+    stored.engineVersion = "1.0.0";
+    await writeFile(path, JSON.stringify(stored));
+    await expect(getState(id, { storeDir })).rejects.toMatchObject({ code: "engine_changed" });
+    const accepted = await getState(id, { storeDir, force: true });
+    expect(accepted.data.flags).toMatchObject({ modelChanged: false, engineChanged: true });
+    expect(accepted.data.acceptedChanges).toHaveLength(1);
+    expect((await getState(id, { storeDir })).data.flags.engineChanged).toBe(true);
+  });
+
+  test("a refused finish does not persist model acceptance", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    const model = (version: string) => `
+schemaVersion: 1
+modelVersion: "${version}"
+variables:
+  - {id: width, kind: parameter, type: int, mandatory: true}
+`;
+    await writeFile(modelPath, model("1"));
+    const id = (await startSession(modelPath, { storeDir })).data.sessionId;
+    const path = join(storeDir, "sessions", `${id}.json`);
+    const original = await readFile(path, "utf8");
+    await writeFile(modelPath, model("2"));
+    const refused = await finishSession(id, { storeDir, force: true });
+    expect(refused.data.finished).toBe(false);
+    expect(refused.data.state.flags.modelChanged).toBe(true);
+    expect(await readFile(path, "utf8")).toBe(original);
+    await expect(getState(id, { storeDir })).rejects.toMatchObject({ code: "model_changed" });
   });
 
   test("rejects semantically invalid models before creating a session", async () => {

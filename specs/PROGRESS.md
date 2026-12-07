@@ -56,6 +56,8 @@ Verified desk result:
 - Start, set, reset, state, next, lines and finish session APIs
 - Constant internal start overrides and empty multiple-choice reset; evaluate mutations before saving
 - Session start rejects model errors detected by the current validator
+- Unfinished sessions reload models, check input compatibility and accept model/engine changes with `force`
+- Text and engine-version observations are persisted once; finished reads use snapshots
 - Validate, start, set, reset, state, next, lines and finish CLI commands
 
 ## Remaining before full M1
@@ -63,7 +65,7 @@ Verified desk result:
 - Complete WP 4 error and dependency edge-case coverage
 - Complete item status/error propagation and failed-dependency handling
 - Add the model validator's full semantic/cross-field checks
-- Complete session source reload, version/acceptance checks, notices and audit snapshots
+- Complete session source switching and self-contained audit snapshots
 - Add CLI argument and exit-code test coverage
 - Add M1 golden cases and verify all mandatory non-table requirements end to end
 
