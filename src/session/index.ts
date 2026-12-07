@@ -26,11 +26,33 @@ import {
   type InputIncompatibility,
   type AcceptedChange,
   type SessionNotice,
+  type ModelReference,
+  type SourceChange,
+  type DerivedFrom,
 } from "../core/index.js";
+
+type SessionSnapshot = {
+  timestamp: string;
+  state: SessionState;
+  result: Result;
+  inputs: Record<string, unknown>;
+  inputDefinitions: Record<string, InputDefinition>;
+  model: { kind: "embedded"; model: string; translations: Record<string, string> };
+  logicHash: string;
+  textHash: string;
+  modelVersion: string;
+  schemaVersion: number;
+  engineVersion: string;
+  acceptedChanges: AcceptedChange[];
+  sourceChanges: SourceChange[];
+  derivedFrom: DerivedFrom;
+  dataChanges: [];
+};
 
 export type StoredSession = {
   sessionId: string;
   modelPath: string;
+  modelSource: ModelReference;
   modelText: string;
   translations: Record<string, string>;
   model: Model;
@@ -41,11 +63,16 @@ export type StoredSession = {
   modelVersion: string;
   engineVersion: string;
   acceptedChanges: AcceptedChange[];
+  sourceChanges: SourceChange[];
+  derivedFrom: DerivedFrom;
+  schemaVersion: number;
   createdAt: string;
   updatedAt: string;
+  finishedAt?: string;
   status: "unfinished" | "finished";
-  snapshotState: SessionState | null;
-  snapshotResult: Result | null;
+  snapshot?: SessionSnapshot;
+  snapshotState?: SessionState | null;
+  snapshotResult?: Result | null;
 };
 
 export interface StoreOptions {
@@ -100,6 +127,10 @@ async function readSession(sessionId: string, options: StoreOptions): Promise<St
       session.createdAt = session.createdAt ?? timestamp(options);
       session.updatedAt = session.updatedAt ?? session.createdAt;
     }
+    session.modelSource ??= { kind: "path", path: session.modelPath };
+    session.sourceChanges ??= [];
+    session.derivedFrom ??= null;
+    session.schemaVersion ??= session.model.schemaVersion;
     return session;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -182,7 +213,9 @@ function sessionState(
   status: "unfinished" | "finished" = "unfinished",
   textsChanged = false,
 ): SessionState {
-  if (session.status === "finished" && session.snapshotState) return session.snapshotState;
+  if (session.status === "finished" && (session.snapshot?.state ?? session.snapshotState)) {
+    return (session.snapshot?.state ?? session.snapshotState)!;
+  }
   return {
     ...state,
     sessionId: session.sessionId,
@@ -251,6 +284,7 @@ async function loadCurrentModel(session: StoredSession, options: StoreOptions): 
   session.textHash = hashes.textHash;
   session.modelVersion = loaded.model.modelVersion;
   session.engineVersion = engineVersion;
+  session.schemaVersion = loaded.model.schemaVersion;
   return { notices, changed, textsChanged };
 }
 
@@ -292,6 +326,7 @@ export async function startSession(
   const session: StoredSession = {
     sessionId,
     modelPath: isAbsolute(modelPath) ? modelPath : resolve(modelPath),
+    modelSource: { kind: "path", path: isAbsolute(modelPath) ? modelPath : resolve(modelPath) },
     modelText: loaded.modelText,
     translations: loaded.translations,
     model: loaded.model,
@@ -301,11 +336,12 @@ export async function startSession(
     modelVersion: loaded.model.modelVersion,
     engineVersion,
     acceptedChanges: [],
+    sourceChanges: [],
+    derivedFrom: null,
+    schemaVersion: loaded.model.schemaVersion,
     createdAt,
     updatedAt: createdAt,
     status: "unfinished",
-    snapshotState: null,
-    snapshotResult: null,
   };
   const storeDir = defaultStoreDir(options);
   const state = sessionState(session, evaluateSession(session));
@@ -435,9 +471,11 @@ async function saveObservedChanges(session: StoredSession, options: StoreOptions
 
 export async function getState(sessionId: string, options: ReadOptions = {}): Promise<SessionResponse<SessionState>> {
   const session = await readSession(sessionId, options);
-  if (session.status === "finished" && session.snapshotState) {
+  if (session.status === "finished") {
     checkFinishedOptions(options);
-    return { data: session.snapshotState, notices: [] };
+    const snapshotState = session.snapshot?.state ?? session.snapshotState;
+    if (!snapshotState) throw new ConfxError("storage_error", "Finished session has no state snapshot", { sessionId, operation: "load" });
+    return { data: snapshotState, notices: [] };
   }
   const observation = await loadCurrentModel(session, options);
   const state = sessionState(session, evaluateSession(session), "unfinished", observation.textsChanged);
@@ -450,8 +488,9 @@ export async function getNextOpenParameter(
   options: StoreOptions & { includeOptional?: boolean } = {},
 ): Promise<SessionResponse<VariableState | null>> {
   const session = await readSession(sessionId, options);
-  if (session.status === "finished" && session.snapshotState) {
+  if (session.status === "finished") {
     checkFinishedOptions(options);
+    if (!session.snapshot?.state && !session.snapshotState) throw new ConfxError("storage_error", "Finished session has no state snapshot", { sessionId, operation: "load" });
     return { data: null, notices: [] };
   }
   const observation = await loadCurrentModel(session, options);
@@ -469,9 +508,11 @@ export async function getNextOpenParameter(
 
 export async function getOrderLines(sessionId: string, options: ReadOptions = {}): Promise<SessionResponse<Result>> {
   const session = await readSession(sessionId, options);
-  if (session.status === "finished" && session.snapshotResult) {
+  if (session.status === "finished") {
     checkFinishedOptions(options);
-    return { data: session.snapshotResult, notices: [] };
+    const snapshotResult = session.snapshot?.result ?? session.snapshotResult;
+    if (!snapshotResult) throw new ConfxError("storage_error", "Finished session has no result snapshot", { sessionId, operation: "load" });
+    return { data: snapshotResult, notices: [] };
   }
   const observation = await loadCurrentModel(session, options);
   const evaluation = evaluate(session.model, session.inputs);
@@ -500,10 +541,29 @@ export async function finishSession(
     status: "finished",
     completion: { canFinish: true, blockers: [] },
   };
+  const finishedAt = timestamp(options);
   session.status = "finished";
-  session.snapshotState = { ...finishedState, flags: { ...finishedState.flags, textsChanged: false } };
-  session.snapshotResult = result;
-  session.updatedAt = timestamp(options);
+  session.finishedAt = finishedAt;
+  session.updatedAt = finishedAt;
+  session.snapshot = {
+    timestamp: finishedAt,
+    state: { ...finishedState, flags: { ...finishedState.flags, textsChanged: false } },
+    result,
+    inputs: session.inputs,
+    inputDefinitions: session.inputDefinitions,
+    model: { kind: "embedded", model: session.modelText, translations: session.translations },
+    logicHash: session.logicHash,
+    textHash: session.textHash,
+    modelVersion: session.modelVersion,
+    schemaVersion: session.schemaVersion,
+    engineVersion: session.engineVersion,
+    acceptedChanges: session.acceptedChanges,
+    sourceChanges: session.sourceChanges,
+    derivedFrom: session.derivedFrom,
+    dataChanges: [],
+  };
+  delete session.snapshotState;
+  delete session.snapshotResult;
   await writeSession(defaultStoreDir(options), session);
   return { data: { finished: true, state: finishedState, result }, notices: observation.notices };
 }

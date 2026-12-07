@@ -204,6 +204,38 @@ variables:
     await expect(getState(id, { storeDir })).rejects.toMatchObject({ code: "model_changed" });
   });
 
+  test("stores a self-contained audit snapshot with the finish timestamp", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    const modelText = `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int}
+`;
+    await writeFile(modelPath, modelText);
+    const clock = () => new Date("2026-01-02T03:04:05.000Z");
+    const id = (await startSession(modelPath, { storeDir, clock, initialValues: { width: 10 } })).data.sessionId;
+    await finishSession(id, { storeDir, clock });
+    const session = JSON.parse(await readFile(join(storeDir, "sessions", `${id}.json`), "utf8")) as {
+      finishedAt: string; updatedAt: string; snapshot: Record<string, unknown>;
+    };
+    expect(session.finishedAt).toBe("2026-01-02T03:04:05.000Z");
+    expect(session.updatedAt).toBe(session.finishedAt);
+    expect(session.snapshot).toMatchObject({
+      timestamp: session.finishedAt,
+      inputs: { width: 10 },
+      inputDefinitions: { width: { kind: "parameter", type: "int", multiple: false } },
+      model: { kind: "embedded", model: modelText, translations: {} },
+      modelVersion: "1", schemaVersion: 1, engineVersion: "0.0.0",
+      acceptedChanges: [], sourceChanges: [], derivedFrom: null, dataChanges: [],
+    });
+    await unlink(modelPath);
+    expect((await getState(id, { storeDir })).data.variables.width?.value).toBe(10);
+    expect((await getOrderLines(id, { storeDir })).data.status).toBe("final");
+  });
+
   test("rejects semantically invalid models before creating a session", async () => {
     const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
     temporaryDirs.push(storeDir);
