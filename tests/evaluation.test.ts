@@ -320,6 +320,31 @@ rules:
     expect(result.state.completion.canFinish).toBe(true);
   });
 
+  test("items reuse failed dependency errors while ordinary unknown data remains optional", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: broken, kind: internal, type: int}
+  - {id: derived, kind: internal, type: int}
+  - {id: note, kind: parameter, type: string}
+rules:
+  - {target: broken, expr: '1 / 0'}
+  - {target: derived, expr: 'broken + 1'}
+pricing: {currency: EUR}
+items:
+  - {id: guard, when: 'derived > 0', article: '"x"', price: '1.0'}
+  - {id: data, article: '"x"', price: '1.0', data: {failed: 'derived', unset: 'note'}}
+  - {id: short, article: 'false && derived > 0 ? "a" : "b"', price: '1.0', data: {unset: 'note'}}
+`);
+    const result = evaluate(model, {});
+    expect(result.positions.map((position) => position.status)).toEqual(["error", "error", "ok"]);
+    expect(result.positions[1]?.data).toEqual({ failed: null, unset: null });
+    expect(result.positions[2]).toMatchObject({ article: "b", errorDerived: true, data: { unset: null } });
+    expect(result.state.errors).toHaveLength(1);
+    expect(result.state.completion.blockers).toEqual([expect.objectContaining({ kind: "error", ref: "broken" })]);
+  });
+
   test("preserves float inputs and defaults while rounding calculated values", () => {
     const model = loadModel(`
 schemaVersion: 1

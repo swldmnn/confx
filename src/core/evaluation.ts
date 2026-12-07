@@ -1,6 +1,6 @@
 import type { Blocker, Conflict, EvalError, SectionState, TargetState, VariableState, Warning } from "./contracts/index.js";
 import type { Result, ResultPosition, ResultStatus } from "./contracts/state.js";
-import { createExpressionEnvironment, roundHalfAwayFromZero } from "./expression.js";
+import { createExpressionEnvironment, roundHalfAwayFromZero, type ExpressionOutcome } from "./expression.js";
 import type { Model, Rule, Variable } from "./model.js";
 
 export interface DependencyGraph {
@@ -323,6 +323,11 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   const errors: EvalError[] = [];
   const warnings: Warning[] = [];
   const variables: Record<string, VariableState> = {};
+  const missingErrorCauses = new Map<string, number[]>();
+  const missingCauses = (outcome: ExpressionOutcome): number[] =>
+    outcome.status === "unknown" && outcome.missingVariable
+      ? missingErrorCauses.get(outcome.missingVariable) ?? []
+      : [];
 
   for (const variable of model.variables) {
     variables[variable.id] = {
@@ -629,6 +634,8 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     let active: string | null = null;
     let outcomeValue: unknown = null;
     let outcomeSource: "none" | "rule" | "default" = "none";
+    let causes: number[] = [];
+    const errorStart = errors.length;
 
     for (const rule of rules) {
       if (rule.when) {
@@ -638,7 +645,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
           if (variable?.kind === "internal" && variable.default !== undefined) {
             outcomeValue = celInput(variable, variable.default);
             outcomeSource = "default";
-          }
+          } else causes = missingCauses(guard);
           break;
         }
         if (guard.status === "error") {
@@ -672,6 +679,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
         outcomeStatus = "undecided";
         outcomeValue = null;
         outcomeSource = "rule";
+        causes = missingCauses(result);
       } else {
         outcomeStatus = "error";
         outcomeValue = null;
@@ -686,6 +694,8 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       outcomeSource = "default";
     }
     if (variable) {
+      if (outcomeStatus === "error") causes = errors.slice(errorStart).map((_, index) => errorStart + index);
+      if (causes.length > 0) missingErrorCauses.set(variable.id, causes);
       if (outcomeStatus !== "error" && outcomeValue !== null) effectiveValues.set(variable.id, outcomeValue);
       else effectiveValues.delete(variable.id);
       variables[variable.id]!.value = publicValue(variable, outcomeValue);
@@ -882,7 +892,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       if (guard.status === "unknown") {
         positions.push({
           id: item.id,
-          status: "undetermined",
+          status: missingCauses(guard).length > 0 ? "error" : "undetermined",
           article: null,
           nameKey: item.nameKey ?? `${item.id}.name`,
           descriptionKey: item.descriptionKey ?? `${item.id}.description`,
@@ -934,7 +944,8 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       if (typeof articleResult.value === "string") article = articleResult.value;
       else { status = "error"; errors.push({ target: `position:${item.id}`, ruleId: null, message: "Article expression must return string", field: "article" }); }
     } else if (articleResult.status === "unknown") {
-      if ((status as "ok" | "incomplete" | "error") !== "error") status = "incomplete";
+      if (missingCauses(articleResult).length > 0) status = "error";
+      else if ((status as "ok" | "incomplete" | "error") !== "error") status = "incomplete";
     } else {
       status = "error";
       errors.push({ target: `position:${item.id}`, ruleId: null, message: articleResult.error.message, field: "article" });
@@ -950,7 +961,8 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
         else { status = "error"; errors.push({ target: `position:${item.id}`, ruleId: null, message: "Quantity exceeds safe export range", field: "quantity" }); }
       } else { status = "error"; errors.push({ target: `position:${item.id}`, ruleId: null, message: "Quantity must be an int >= 1", field: "quantity" }); }
     } else if (quantityResult.status === "unknown") {
-      if ((status as "ok" | "incomplete" | "error") !== "error") status = "incomplete";
+      if (missingCauses(quantityResult).length > 0) status = "error";
+      else if ((status as "ok" | "incomplete" | "error") !== "error") status = "incomplete";
     } else {
       status = "error";
       errors.push({ target: `position:${item.id}`, ruleId: null, message: quantityResult.error.message, field: "quantity" });
@@ -981,7 +993,8 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
         errors.push({ target: `position:${item.id}`, ruleId: null, message: "Price expression must return finite double", field: "price" });
       }
     } else if (priceResult.status === "unknown") {
-      if ((status as "ok" | "incomplete" | "error") !== "error") status = "incomplete";
+      if (missingCauses(priceResult).length > 0) status = "error";
+      else if ((status as "ok" | "incomplete" | "error") !== "error") status = "incomplete";
     } else {
       status = "error";
       errors.push({ target: `position:${item.id}`, ruleId: null, message: priceResult.error.message, field: "price" });
@@ -1000,7 +1013,10 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
           dataOutput[key] = null;
           errors.push({ target: `position:${item.id}`, ruleId: null, message: "Invalid item data value", field: "data", dataKey: key });
         }
-      } else if (value.status === "unknown") dataOutput[key] = null;
+      } else if (value.status === "unknown") {
+        dataOutput[key] = null;
+        if (missingCauses(value).length > 0) status = "error";
+      }
       else {
         status = "error";
         dataOutput[key] = null;

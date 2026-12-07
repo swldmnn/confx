@@ -48,6 +48,7 @@ Verified desk result:
 - Inconsistent effective bounds are reported without hiding or blaming user input
 - Conflict provenance and target-level static taint propagation
 - Static error-derived flags and graph-based relevance for variable-target errors
+- Failed value causes propagate through unknowns to item outcomes without duplicate diagnostics
 - Calculated values and item data reject invalid types and unsafe integers
 - Conditional item outcomes and checked minor-unit price, line and total exports
 - Atomic JSON session storage
@@ -57,7 +58,7 @@ Verified desk result:
 
 ## Remaining before full M1
 
-- Complete WP 4 actual missing-error causes and dependent item outcomes
+- Complete WP 4 error and dependency edge-case coverage
 - Complete item status/error propagation and failed-dependency handling
 - Add the model validator's full semantic/cross-field checks
 - Complete session source/version/notice/snapshot behavior

@@ -6,7 +6,7 @@ export const INT_MAX = (1n << 63n) - 1n;
 
 export type ExpressionOutcome =
   | { status: "success"; value: unknown }
-  | { status: "unknown" }
+  | { status: "unknown"; missingVariable?: string }
   | { status: "error"; error: EvaluationError };
 
 export function celTypeForVariable(variable: Variable): string {
@@ -176,7 +176,11 @@ export class ExpressionEnvironment {
       result = this.environment.evaluate(expression, context);
     } catch (error) {
       if (error instanceof EvaluationError) {
-        if (error.code === "unknown_variable" || error.code === "no_such_key") return { status: "unknown" };
+        if (error.code === "unknown_variable") {
+          const missingVariable = /^Unknown variable: ([A-Za-z][A-Za-z0-9_]*)(?:\n|$)/.exec(error.message)?.[1];
+          return missingVariable ? { status: "unknown", missingVariable } : { status: "unknown" };
+        }
+        if (error.code === "no_such_key") return { status: "unknown" };
         return { status: "error", error };
       }
       return {

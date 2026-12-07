@@ -229,7 +229,7 @@ variables:
       status: "success",
       value: false,
     });
-    expect(engine.evaluate("width + 1", { set: {} })).toEqual({ status: "unknown" });
+    expect(engine.evaluate("width + 1", { set: {} })).toEqual({ status: "unknown", missingVariable: "width" });
   });
 
   test("integer, abs and non-finite helper behavior", () => {
