@@ -3,7 +3,7 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { isAlias, isMap, isScalar, parseDocument, visit, type Document, type Node } from "yaml";
 import { z } from "zod";
 import { ConfxError } from "./errors.js";
-import { compileDependencyGraph } from "./evaluation.js";
+import { compileDependencyGraph, expressionReferences } from "./evaluation.js";
 import { celTypeForVariable, createExpressionEnvironment, roundHalfAwayFromZero } from "./expression.js";
 import type { ValidationDiagnostic } from "./contracts/audit.js";
 
@@ -188,6 +188,17 @@ function diagnostic(
   return { severity: "error", code, source, locale, path, message, line: null, column: null };
 }
 
+function sortDiagnostics(diagnostics: ValidationDiagnostic[]): ValidationDiagnostic[] {
+  const compare = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
+  return diagnostics.sort((a, b) =>
+    compare(a.source, b.source)
+    || compare(a.locale ?? "", b.locale ?? "")
+    || compare(JSON.stringify(a.path), JSON.stringify(b.path))
+    || compare(a.code, b.code)
+    || compare(a.severity, b.severity)
+    || compare(a.message, b.message));
+}
+
 function presenceAccesses(ast: unknown): Array<string | null> {
   const found: Array<string | null> = [];
   const visitNode = (node: unknown): void => {
@@ -246,7 +257,7 @@ function choiceLiterals(ast: unknown, variables: Variable[]): Array<{ variable: 
   return found;
 }
 
-function restrictedYaml(text: string): { value: unknown; document: Document } {
+function restrictedYaml(text: string, source: "model" | "translation" = "model", locale: string | null = null): { value: unknown; document: Document } {
   const document = parseDocument(text, {
     uniqueKeys: true,
     version: "1.2",
@@ -295,7 +306,7 @@ function restrictedYaml(text: string): { value: unknown; document: Document } {
 
   if (issues.length > 0) {
     throw new ConfxError("model_invalid", "Invalid YAML", {
-      diagnostics: issues.map((message) => diagnostic("yaml_parse", message)),
+      diagnostics: sortDiagnostics(issues.map((message) => diagnostic("yaml_parse", message, [], source, locale))),
     });
   }
 
@@ -304,14 +315,14 @@ function restrictedYaml(text: string): { value: unknown; document: Document } {
     value = document.toJS();
   } catch (error) {
     throw new ConfxError("model_invalid", "Invalid YAML", {
-      diagnostics: [diagnostic("yaml_parse", error instanceof Error ? error.message : "YAML parsing failed")],
+      diagnostics: [diagnostic("yaml_parse", error instanceof Error ? error.message : "YAML parsing failed", [], source, locale)],
     });
   }
   return { value, document };
 }
 
 function parseTranslations(text: string, locale: string): Record<string, string> {
-  const parsed = restrictedYaml(text).value;
+  const parsed = restrictedYaml(text, "translation", locale).value;
   if (!isPlainObject(parsed)) {
     throw new ConfxError("model_invalid", "Invalid translation YAML", {
       diagnostics: [diagnostic("yaml_parse", "Translation file must be a flat string map", [], "translation", locale)],
@@ -357,9 +368,9 @@ export function loadModel(yamlText: string, translations: LoadOptions = {}): Mod
 
   const result = Model.safeParse(parsed);
   if (!result.success) {
-    const diagnostics = result.error.issues.map((issue) =>
+    const diagnostics = sortDiagnostics(result.error.issues.map((issue) =>
       diagnostic("schema", issue.message, issue.path.map((part) => typeof part === "number" ? part : String(part))),
-    );
+    ));
     throw new ConfxError("model_invalid", "Invalid model", { diagnostics });
   }
 
@@ -505,6 +516,14 @@ export function validateModel(model: Model | string, translations: LoadOptions =
     if (variable.kind === "output" && !rules.some((rule) => rule.target === variable.id)) {
       diagnostics.push(diagnostic("invalid_field", `Output ${variable.id} must have at least one assigning rule`, ["variables", index]));
     }
+    const assignments = rules.filter((rule) => rule.target === variable.id);
+    if (assignments.length > 0 && (variable.kind === "output" || (variable.kind === "internal" && variable.default === undefined))
+      && assignments.every((rule) => rule.when !== undefined)) {
+      diagnostics.push({ ...diagnostic("guarded_without_fallback", `No unconditional assignment for ${variable.id}`, ["variables", index]), severity: "warning" });
+    }
+    if (variable.kind === "internal" && variable.default !== undefined && assignments[0]?.when === undefined && assignments.length > 0) {
+      diagnostics.push({ ...diagnostic("unused_default", `Default is unreachable for ${variable.id}`, ["variables", index, "default"]), severity: "warning" });
+    }
     if (variable.section !== undefined && !sections.some((section) => section.id === variable.section)) {
       diagnostics.push(diagnostic("invalid_reference", `Unknown section: ${variable.section}`, ["variables", index, "section"]));
     }
@@ -565,6 +584,7 @@ export function validateModel(model: Model | string, translations: LoadOptions =
   if (!diagnostics.some((entry) => entry.code === "invalid_id" || entry.code === "duplicate_id")) {
     const environment = createExpressionEnvironment(loaded);
     let expressionsValid = true;
+    const referencedVariables = new Set<string>();
     const checkExpression = (expression: string, path: Array<string | number>, expected?: string[]): void => {
       const result = environment.check(expression);
       if (!result.valid) {
@@ -576,6 +596,7 @@ export function validateModel(model: Model | string, translations: LoadOptions =
         diagnostics.push(diagnostic("expression_type", `Expected ${expected.join(" or ")}, got ${result.type}`, path));
       }
       const ast = environment.environment.parse(expression).ast;
+      for (const id of expressionReferences(loaded, expression)) referencedVariables.add(id);
       const accesses = presenceAccesses(ast);
       for (const access of accesses) {
         if (access === null) diagnostics.push(diagnostic("invalid_expression", "Presence map access requires a literal key", path));
@@ -610,6 +631,11 @@ export function validateModel(model: Model | string, translations: LoadOptions =
       }
     }
     if (expressionsValid) {
+      for (const [index, variable] of variables.entries()) {
+        if (variable.kind === "internal" && !referencedVariables.has(variable.id)) {
+          diagnostics.push({ ...diagnostic("unused_internal", `Internal ${variable.id} is unused`, ["variables", index]), severity: "warning" });
+        }
+      }
       try {
         compileDependencyGraph(loaded);
       } catch (error) {
@@ -650,7 +676,7 @@ export function validateModel(model: Model | string, translations: LoadOptions =
     if (!item.price) diagnostics.push(diagnostic("invalid_field", "Item price is required", ["items", index, "price"]));
   }
 
-  return diagnostics;
+  return sortDiagnostics(diagnostics);
 }
 
 function canonicalJson(value: unknown): string {

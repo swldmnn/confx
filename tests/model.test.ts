@@ -152,6 +152,50 @@ rules:
     ]));
   });
 
+  test("warns about guarded values, unreachable defaults and unused internals", () => {
+    const diagnostics = validateModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: enabled, kind: parameter, type: bool}
+  - {id: guardedOutput, kind: output, type: int}
+  - {id: guardedInternal, kind: internal, type: int}
+  - {id: fallback, kind: internal, type: int, default: 1}
+  - {id: unreachable, kind: internal, type: int, default: 2}
+  - {id: usedByItem, kind: internal, type: int, default: 3}
+rules:
+  - {target: guardedOutput, when: 'enabled', expr: '1'}
+  - {target: guardedInternal, when: 'enabled', expr: '1'}
+  - {target: fallback, when: 'enabled', expr: '1'}
+  - {target: fallback, expr: '2'}
+  - {target: unreachable, expr: '1'}
+pricing: {currency: EUR}
+items:
+  - {id: item, article: 'string(usedByItem)', price: '1.0'}
+`);
+    const warnings = diagnostics.filter((entry) => entry.severity === "warning");
+    expect(warnings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "guarded_without_fallback", path: ["variables", 1] }),
+      expect.objectContaining({ code: "guarded_without_fallback", path: ["variables", 2] }),
+      expect.objectContaining({ code: "unused_default", path: ["variables", 4, "default"] }),
+      expect.objectContaining({ code: "unused_internal", path: ["variables", 4] }),
+    ]));
+    expect(warnings).not.toContainEqual(expect.objectContaining({ code: "unused_default", path: ["variables", 3, "default"] }));
+    expect(warnings).not.toContainEqual(expect.objectContaining({ code: "unused_internal", path: ["variables", 5] }));
+  });
+
+  test("identifies malformed translation YAML as a translation diagnostic", () => {
+    try {
+      loadModel(minimal, { de: "name: [\n" });
+      expect.fail("Expected malformed translation to be rejected");
+    } catch (error) {
+      expect(error).toMatchObject({
+        code: "model_invalid",
+        details: { diagnostics: [expect.objectContaining({ source: "translation", locale: "de", code: "yaml_parse" })] },
+      });
+    }
+  });
+
   test("hash ignores table source and text paths", () => {
     const a = `
 schemaVersion: 1

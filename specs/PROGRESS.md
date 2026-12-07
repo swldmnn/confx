@@ -43,6 +43,8 @@ Verified desk result:
 - Rule target, reachability, CEL guard and dependency-cycle validation
 - Rule and item expression result types, presence-map references and section-cycle validation
 - Static choice literals, integer bounds and constant-internal precision checks
+- Guarded assignment, unreachable internal default and unused-internal warnings
+- Translation YAML errors identify the locale; validation diagnostics are deterministically ordered
 - CEL environment, strict helpers and typed table support
 - Target graph, rule selection, effective values and sections
 - State exposes declared rule targets and question-ordered mandatory blockers
