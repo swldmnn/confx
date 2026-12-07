@@ -240,6 +240,29 @@ rules:
     expect(result.state.variables.area?.value).toBe(0.72);
   });
 
+  test("reports non-boolean guards and keeps selected expression error provenance", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: guarded, kind: internal, type: int, default: 10}
+  - {id: failed, kind: output, type: int}
+  - {id: amount, kind: parameter, type: int, max: 10}
+rules:
+  - {id: bad_guard, target: guarded, when: '1', expr: '20'}
+  - {id: bad_value, target: failed, expr: '1 / 0'}
+  - {id: bad_bound_guard, target: amount.max, when: '"yes"', expr: '1'}
+`);
+    const result = evaluate(model, {});
+    expect(result.state.targets.guarded).toMatchObject({ status: "error", active: null });
+    expect(result.state.variables.guarded).toMatchObject({ status: "error", value: null, source: "none" });
+    expect(result.state.targets.failed).toMatchObject({ status: "error", active: "bad_value" });
+    expect(result.state.variables.failed).toMatchObject({ status: "error", value: null, source: "rule" });
+    expect(result.state.targets["amount.max"]).toMatchObject({ status: "error", active: null });
+    expect(result.state.variables.amount?.max).toBe(10);
+    expect(result.state.errors.map((error) => error.ruleId)).toEqual(expect.arrayContaining(["bad_guard", "bad_value", "bad_bound_guard"]));
+  });
+
   test("preserves float inputs and defaults while rounding calculated values", () => {
     const model = loadModel(`
 schemaVersion: 1

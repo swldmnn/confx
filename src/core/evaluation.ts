@@ -377,6 +377,11 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
             errors.push({ target: node, ruleId: ruleIdentity(rule), message: guard.error.message });
             break;
           }
+          if (typeof guard.value !== "boolean") {
+            status = "error";
+            errors.push({ target: node, ruleId: ruleIdentity(rule), message: "Rule guard must evaluate to bool" });
+            break;
+          }
           if (guard.value !== true) continue;
         }
         const result = expressionEnv.evaluate(rule.expr, context());
@@ -424,6 +429,11 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
           if (guard.status === "error") {
             status = "error";
             errors.push({ target: node, ruleId: ruleIdentity(rule), message: guard.error.message });
+            break;
+          }
+          if (typeof guard.value !== "boolean") {
+            status = "error";
+            errors.push({ target: node, ruleId: ruleIdentity(rule), message: "Rule guard must evaluate to bool" });
             break;
           }
           if (guard.value !== true) continue;
@@ -592,6 +602,11 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
           errors.push({ target: node, ruleId: ruleIdentity(rule), message: guard.error.message });
           break;
         }
+        if (typeof guard.value !== "boolean") {
+          outcomeStatus = "error";
+          errors.push({ target: node, ruleId: ruleIdentity(rule), message: "Rule guard must evaluate to bool" });
+          break;
+        }
         if (guard.value !== true) continue;
       }
 
@@ -611,7 +626,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       } else {
         outcomeStatus = "error";
         outcomeValue = null;
-        outcomeSource = "none";
+        outcomeSource = "rule";
         errors.push({ target: node, ruleId: active, message: result.error.message });
       }
       break;

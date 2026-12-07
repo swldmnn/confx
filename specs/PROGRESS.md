@@ -41,6 +41,7 @@ Verified desk result:
 - Pure core model loading, partial validation and canonical hashes
 - CEL environment, strict helpers and typed table support
 - Target graph, rule selection, effective values and sections
+- Non-boolean rule guards produce evaluation errors; selected expression errors retain rule provenance
 - Float precision rounds calculated values without altering inputs or defaults
 - Parameter availability, bounds, pattern and choice conflicts; default rejection for static choices and bounds
 - Inconsistent effective bounds are reported without hiding or blaming user input
