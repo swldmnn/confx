@@ -263,6 +263,42 @@ rules:
     expect(result.state.errors.map((error) => error.ruleId)).toEqual(expect.arrayContaining(["bad_guard", "bad_value", "bad_bound_guard"]));
   });
 
+  test("propagates static error derivation without suppressing short-circuited values", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: broken, kind: internal, type: int}
+  - {id: safe, kind: output, type: bool}
+  - {id: dependent, kind: output, type: int}
+rules:
+  - {target: broken, expr: '1 / 0'}
+  - {target: safe, expr: 'false && broken > 0'}
+  - {target: dependent, expr: 'broken + 1'}
+`);
+    const result = evaluate(model, {});
+    expect(result.state.variables.broken).toMatchObject({ status: "error", errorDerived: false });
+    expect(result.state.variables.safe).toMatchObject({ status: "known", value: false, errorDerived: true });
+    expect(result.state.variables.dependent).toMatchObject({ status: "unknown", errorDerived: true });
+    expect(result.state.errors).toHaveLength(1);
+    expect(result.state.completion.canFinish).toBe(false);
+  });
+
+  test("does not block on an irrelevant unavailable parameter attribute error", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int}
+rules:
+  - {target: width.available, expr: 'false'}
+  - {target: width.max, expr: '1 / 0'}
+`);
+    const result = evaluate(model, {});
+    expect(result.state.errors).toContainEqual(expect.objectContaining({ target: "width.max" }));
+    expect(result.state.completion.canFinish).toBe(true);
+  });
+
   test("preserves float inputs and defaults while rounding calculated values", () => {
     const model = loadModel(`
 schemaVersion: 1

@@ -773,6 +773,24 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     if (variableId && variables[variableId]) variables[variableId]!.tainted = true;
   }
 
+  const erroredNodes = new Set(errors.filter((error) => error.field !== "bounds" && graph.nodes.includes(error.target))
+    .map((error) => error.target));
+  const errorDerivedNodes = new Set<string>();
+  const errorQueue = [...erroredNodes];
+  while (errorQueue.length > 0) {
+    const dependency = errorQueue.shift()!;
+    for (const target of graph.nodes) {
+      if (graph.edges.get(target)?.includes(dependency) && !errorDerivedNodes.has(target)) {
+        errorDerivedNodes.add(target);
+        errorQueue.push(target);
+      }
+    }
+  }
+  for (const node of errorDerivedNodes) {
+    const variableId = /^([A-Za-z][A-Za-z0-9_]*)(?:\.|$)/.exec(node)?.[1];
+    if (variableId && variables[variableId]) variables[variableId]!.errorDerived = true;
+  }
+
   const positions: ResultPosition[] = [];
   const itemRelevantVariables = new Set<string>();
   let totalMinorUnits: bigint | null = 0n;
@@ -819,6 +837,9 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     const tainted = expressions.some((expression) =>
       expressionReferences(model, expression).some((variableId) => taintedNodes.has(variableId)),
     );
+    const errorDerived = expressions.some((expression) =>
+      expressionReferences(model, expression).some((variableId) => erroredNodes.has(variableId) || errorDerivedNodes.has(variableId)),
+    );
 
     if (item.when) {
       for (const id of expressionReferences(model, item.when)) itemRelevantVariables.add(id);
@@ -837,7 +858,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
           data: Object.fromEntries(Object.keys(item.data ?? {}).map((key) => [key, null])),
           origin: model.variables.filter((variable) => variable.kind === "parameter" && origin.has(variable.id)).map((variable) => variable.id),
           tainted,
-          errorDerived: false,
+          errorDerived,
         });
         continue;
       }
@@ -858,7 +879,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
           data: Object.fromEntries(Object.keys(item.data ?? {}).map((key) => [key, null])),
           origin: model.variables.filter((variable) => variable.kind === "parameter" && origin.has(variable.id)).map((variable) => variable.id),
           tainted,
-          errorDerived: false,
+          errorDerived,
         });
         continue;
       }
@@ -971,7 +992,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       data: dataOutput,
       origin: model.variables.filter((variable) => variable.kind === "parameter" && origin.has(variable.id)).map((variable) => variable.id),
       tainted,
-      errorDerived: false,
+      errorDerived,
     });
   }
 
@@ -1016,6 +1037,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       const declaration = model.variables.find((variable) => variable.id === error.target);
       if (declaration?.default === undefined || !relevantNodes.has(error.target)) continue;
     }
+    if (error.field !== "bounds" && graph.nodes.includes(error.target) && !relevantNodes.has(error.target)) continue;
     blockers.push({ kind: "error", ref: error.target, errorIndex });
   }
   for (const position of positions) {

@@ -46,6 +46,7 @@ Verified desk result:
 - Parameter availability, bounds, pattern and choice conflicts; default rejection for static choices and bounds
 - Inconsistent effective bounds are reported without hiding or blaming user input
 - Conflict provenance and target-level static taint propagation
+- Static error-derived flags and graph-based relevance for variable-target errors
 - Conditional item outcomes and desk result totals
 - Atomic JSON session storage
 - Start, set, reset, state, next, lines and finish session APIs
@@ -54,7 +55,7 @@ Verified desk result:
 
 ## Remaining before full M1
 
-- Complete WP 4 error propagation and error relevance
+- Complete WP 4 actual missing-error causes and dependent item outcomes
 - Complete item status/error propagation and exact monetary export checks
 - Add the model validator's full semantic/cross-field checks
 - Complete session source/version/notice/snapshot behavior
