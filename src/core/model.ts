@@ -368,6 +368,15 @@ export function validateModel(model: Model | string, translations: LoadOptions =
   }
 
   for (const [index, variable] of variables.entries()) {
+    let format: RegExp | undefined;
+    if (variable.format !== undefined) {
+      try {
+        new RegExp(variable.format, "u");
+        format = new RegExp(`^(?:${variable.format})(?![\\s\\S])`, "u");
+      } catch {
+        diagnostics.push(diagnostic("invalid_regex", `Invalid format regex: ${variable.format}`, ["variables", index, "format"]));
+      }
+    }
     if (variable.type === "choice" && variable.choices) {
       const choiceIds = new Set<string>();
       for (const [choiceIndex, choice] of variable.choices.entries()) {
@@ -380,6 +389,30 @@ export function validateModel(model: Model | string, translations: LoadOptions =
         choiceIds.add(choice.id);
       }
     }
+    if (variable.type === "choice" && variable.choices === undefined && variable.choicesFrom === undefined) {
+      diagnostics.push(diagnostic("invalid_field", `Choice variable ${variable.id} requires choices`, ["variables", index, "choices"]));
+    }
+    if (variable.default !== undefined) {
+      const value = variable.default;
+      const isValidType = variable.type === "int" ? typeof value === "number" && Number.isSafeInteger(value)
+        : variable.type === "float" ? typeof value === "number" && Number.isFinite(value)
+          : variable.type === "bool" ? typeof value === "boolean"
+            : variable.type === "choice" && variable.multiple ? Array.isArray(value)
+              : typeof value === "string";
+      let valid = isValidType && variable.kind !== "output";
+      if (typeof value === "number") {
+        valid &&= (variable.min === undefined || value >= variable.min) && (variable.max === undefined || value <= variable.max);
+      }
+      if (typeof value === "string" && format) valid &&= format.test(value);
+      if (variable.type === "choice" && isValidType) {
+        const selected = Array.isArray(value) ? value : [value];
+        valid &&= selected.length > 0 && new Set(selected).size === selected.length;
+        if (variable.choices) valid &&= selected.every((id) => variable.choices!.some((choice) => choice.id === id));
+      }
+      if (!valid) {
+        diagnostics.push(diagnostic("invalid_default", `Invalid default for ${variable.id}`, ["variables", index, "default"]));
+      }
+    }
     if (variable.kind === "internal" && !rules.some((rule) => rule.target === variable.id) && variable.default === undefined) {
       diagnostics.push(diagnostic("invalid_default", `Constant or fallback default required for internal ${variable.id}`, ["variables", index, "default"]));
     }
@@ -388,13 +421,6 @@ export function validateModel(model: Model | string, translations: LoadOptions =
     }
     if (variable.section !== undefined && !sections.some((section) => section.id === variable.section)) {
       diagnostics.push(diagnostic("invalid_reference", `Unknown section: ${variable.section}`, ["variables", index, "section"]));
-    }
-    if (variable.format !== undefined) {
-      try {
-        new RegExp(`^(?:${variable.format})(?![\\s\\S])`, "u");
-      } catch {
-        diagnostics.push(diagnostic("invalid_regex", `Invalid format regex: ${variable.format}`, ["variables", index, "format"]));
-      }
     }
   }
 

@@ -40,6 +40,31 @@ variables:
     expect(diagnostics.map((entry) => entry.code)).toContain("invalid_id");
   });
 
+  test("rejects defaults that violate type, static constraints, or choice membership", () => {
+    const diagnostics = validateModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: wrongType, kind: parameter, type: bool, default: "yes"}
+  - {id: width, kind: parameter, type: int, max: 10, default: 11}
+  - {id: text, kind: parameter, type: string, format: '[A-Z]{3}', default: "ABC\\n"}
+  - {id: colors, kind: parameter, type: choice, multiple: true, choices: [{id: red}], default: [red, red]}
+  - {id: selection, kind: internal, type: choice, choices: [{id: red}], default: blue}
+`);
+    expect(diagnostics.filter((entry) => entry.code === "invalid_default").map((entry) => entry.path))
+      .toEqual([0, 1, 2, 3, 4].map((index) => ["variables", index, "default"]));
+  });
+
+  test("validates a raw regex before wrapping it for full matching", () => {
+    const diagnostics = validateModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: text, kind: parameter, type: string, format: "["}
+`);
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_regex", path: ["variables", 0, "format"] }));
+  });
+
   test("hash ignores table source and text paths", () => {
     const a = `
 schemaVersion: 1

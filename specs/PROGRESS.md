@@ -39,6 +39,7 @@ Verified desk result:
 ### Working code
 
 - Pure core model loading, partial validation and canonical hashes
+- Static default type, constraint and choice-membership validation
 - CEL environment, strict helpers and typed table support
 - Target graph, rule selection, effective values and sections
 - Non-boolean rule guards produce evaluation errors; selected expression errors retain rule provenance
