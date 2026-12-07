@@ -1,4 +1,5 @@
 import type { Blocker, Conflict, EvalError, SectionState, TargetState, VariableState, Warning } from "./contracts/index.js";
+import type { Result, ResultPosition, ResultStatus } from "./contracts/state.js";
 import { createExpressionEnvironment, roundHalfAwayFromZero } from "./expression.js";
 import type { Model, Rule, Variable } from "./model.js";
 
@@ -19,6 +20,8 @@ export interface Evaluation {
     completion: { canFinish: boolean; blockers: Blocker[] };
   };
   effectiveValues: Map<string, unknown>;
+  positions: ResultPosition[];
+  totalMinorUnits: bigint | null;
 }
 
 function astRefs(value: unknown, model: Model, found: Set<string>): void {
@@ -588,23 +591,299 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     const state = variables[variable.id];
     if (!state?.available || state.status !== "known") continue;
     const value = state.value;
-    if (typeof value !== "number") continue;
-    const min = state.min;
-    const max = state.max;
-    if ((min !== null && value < min) || (max !== null && value > max)) {
-      const violatedTarget = min !== null && value < min
-        ? targets[`${variable.id}.min`]
-        : targets[`${variable.id}.max`];
-      conflicts.push({
-        variable: variable.id,
-        choice: null,
-        kind: "out_of_range",
-        ruleId: violatedTarget?.active ?? null,
-        causedBy: [],
-        root: true,
-      });
+    if (typeof value === "number") {
+      const min = state.min;
+      const max = state.max;
+      if ((min !== null && value < min) || (max !== null && value > max)) {
+        const violatedTarget = min !== null && value < min
+          ? targets[`${variable.id}.min`]
+          : targets[`${variable.id}.max`];
+        conflicts.push({
+          variable: variable.id,
+          choice: null,
+          kind: "out_of_range",
+          ruleId: violatedTarget?.active ?? null,
+          causedBy: [],
+          root: true,
+        });
+      }
+    }
+
+    if (typeof value === "string" && variable.format) {
+      let valid = false;
+      try {
+        valid = new RegExp(`^(?:${variable.format})(?![\\s\\S])`, "u").test(value);
+      } catch {
+        valid = false;
+      }
+      if (!valid) {
+        conflicts.push({
+          variable: variable.id,
+          choice: null,
+          kind: "pattern_mismatch",
+          ruleId: null,
+          causedBy: [],
+          root: true,
+        });
+      }
+    }
+
+    if (variable.type === "choice" && variable.choices) {
+      const selected = variable.multiple
+        ? (Array.isArray(value) ? value : [])
+        : (typeof value === "string" ? [value] : []);
+      for (const choiceId of selected) {
+        const choice = state.choices?.find((candidate) => candidate.id === choiceId);
+        if (!choice) {
+          conflicts.push({
+            variable: variable.id,
+            choice: variable.multiple ? choiceId : null,
+            kind: "invalid_choice",
+            ruleId: null,
+            causedBy: [],
+            root: true,
+          });
+        } else if (!choice.available) {
+          conflicts.push({
+            variable: variable.id,
+            choice: variable.multiple ? choiceId : null,
+            kind: "unavailable",
+            ruleId: null,
+            causedBy: [],
+            root: true,
+          });
+        }
+      }
     }
   }
+
+  const conflictingAvailable = new Set(
+    conflicts
+      .filter((conflict) => {
+        const variable = model.variables.find((candidate) => candidate.id === conflict.variable);
+        return variable && variables[conflict.variable]?.available;
+      })
+      .map((conflict) => conflict.variable),
+  );
+  for (const id of conflictingAvailable) variables[id]!.tainted = true;
+
+  const taintedNodes = new Set<string>();
+  for (const id of conflictingAvailable) taintedNodes.add(id);
+  const queue = [...taintedNodes];
+  while (queue.length > 0) {
+    const dependency = queue.shift();
+    if (!dependency) break;
+    for (const target of graph.nodes) {
+      if (graph.edges.get(target)?.includes(dependency) && !taintedNodes.has(target)) {
+        taintedNodes.add(target);
+        queue.push(target);
+      }
+    }
+  }
+  for (const node of taintedNodes) {
+    const variableId = /^([A-Za-z][A-Za-z0-9_]*)(?:\.|$)/.exec(node)?.[1];
+    if (variableId && variables[variableId]) variables[variableId]!.tainted = true;
+  }
+
+  const positions: ResultPosition[] = [];
+  let totalMinorUnits: bigint | null = 0n;
+  const minorScale = 10n ** BigInt(model.pricing?.pricePrecision ?? 2);
+
+  const decimalToMinorUnits = (value: number, precision: number): bigint | null => {
+    if (!Number.isFinite(value)) return null;
+    const normalized = Object.is(value, -0) ? 0 : value;
+    const text = normalized.toFixed(precision);
+    const sign = text.startsWith("-") ? -1n : 1n;
+    const unsigned = text.replace(/^-/, "");
+    const [whole = "0", fraction = ""] = unsigned.split(".");
+    const digits = `${whole}${fraction.padEnd(precision, "0").slice(0, precision)}`;
+    const minor = BigInt(digits || "0") * sign;
+    if (minor > BigInt(Number.MAX_SAFE_INTEGER) || minor < -BigInt(Number.MAX_SAFE_INTEGER)) return null;
+    void minorScale;
+    return minor;
+  };
+
+  for (const item of model.items ?? []) {
+    const expressions = [item.when, item.article, item.quantity, item.price, ...(Object.values(item.data ?? {}).map((entry) =>
+      typeof entry === "string" ? entry : entry.textKey,
+    ))].filter((expression): expression is string => typeof expression === "string");
+    const origin = new Set<string>();
+    for (const expression of expressions) {
+      for (const variableId of expressionReferences(model, expression)) origin.add(variableId);
+    }
+    const originQueue = [...origin];
+    while (originQueue.length > 0) {
+      const variableId = originQueue.shift();
+      if (!variableId) break;
+      for (const target of graph.nodes) {
+        if (target === variableId || target.startsWith(`${variableId}.`)) {
+          for (const dependency of graph.edges.get(target) ?? []) {
+            if (model.variables.some((variable) => variable.id === dependency) && !origin.has(dependency)) {
+              origin.add(dependency);
+              originQueue.push(dependency);
+            }
+          }
+        }
+      }
+    }
+
+    const tainted = [...origin].some((variableId) => {
+      const state = variables[variableId];
+      return state?.tainted === true && state.available;
+    });
+
+    if (item.when) {
+      const guard = expressionEnv.evaluate(item.when, context());
+      if (guard.status === "success" && guard.value === false) continue;
+      if (guard.status === "unknown") {
+        positions.push({
+          id: item.id,
+          status: "undetermined",
+          article: null,
+          nameKey: item.nameKey ?? `${item.id}.name`,
+          descriptionKey: item.descriptionKey ?? `${item.id}.description`,
+          quantity: null,
+          unitPrice: null,
+          total: null,
+          data: Object.fromEntries(Object.keys(item.data ?? {}).map((key) => [key, null])),
+          origin: model.variables.filter((variable) => origin.has(variable.id)).map((variable) => variable.id),
+          tainted,
+          errorDerived: false,
+        });
+        continue;
+      }
+      if (guard.status === "error" || (guard.status === "success" && typeof guard.value !== "boolean")) {
+        const message = guard.status === "error"
+          ? guard.error.message
+          : "Item guard must evaluate to bool";
+        errors.push({ target: `position:${item.id}`, ruleId: null, message, field: "when" });
+        positions.push({
+          id: item.id,
+          status: "error",
+          article: null,
+          nameKey: item.nameKey ?? `${item.id}.name`,
+          descriptionKey: item.descriptionKey ?? `${item.id}.description`,
+          quantity: null,
+          unitPrice: null,
+          total: null,
+          data: Object.fromEntries(Object.keys(item.data ?? {}).map((key) => [key, null])),
+          origin: model.variables.filter((variable) => origin.has(variable.id)).map((variable) => variable.id),
+          tainted,
+          errorDerived: false,
+        });
+        continue;
+      }
+    }
+
+    let status: "ok" | "incomplete" | "error" = "ok";
+    let article: string | null = null;
+    let quantity: number | null = null;
+    let unitPrice: number | null = null;
+    let positionTotal: number | null = null;
+    const dataOutput: Record<string, string | number | boolean | { textKey: string } | null> = {};
+
+    const articleResult = expressionEnv.evaluate(item.article, context());
+    if (articleResult.status === "success") {
+      if (typeof articleResult.value === "string") article = articleResult.value;
+      else { status = "error"; errors.push({ target: `position:${item.id}`, ruleId: null, message: "Article expression must return string", field: "article" }); }
+    } else if (articleResult.status === "unknown") {
+      if ((status as "ok" | "incomplete" | "error") !== "error") status = "incomplete";
+    } else {
+      status = "error";
+      errors.push({ target: `position:${item.id}`, ruleId: null, message: articleResult.error.message, field: "article" });
+    }
+
+    const quantityResult = item.quantity
+      ? expressionEnv.evaluate(item.quantity, context())
+      : { status: "success" as const, value: 1n };
+    if (quantityResult.status === "success") {
+      if (typeof quantityResult.value === "bigint" && quantityResult.value >= 1n) {
+        const exported = Number(quantityResult.value);
+        if (quantityResult.value <= BigInt(Number.MAX_SAFE_INTEGER)) quantity = exported;
+        else { status = "error"; errors.push({ target: `position:${item.id}`, ruleId: null, message: "Quantity exceeds safe export range", field: "quantity" }); }
+      } else { status = "error"; errors.push({ target: `position:${item.id}`, ruleId: null, message: "Quantity must be an int >= 1", field: "quantity" }); }
+    } else if (quantityResult.status === "unknown") {
+      if ((status as "ok" | "incomplete" | "error") !== "error") status = "incomplete";
+    } else {
+      status = "error";
+      errors.push({ target: `position:${item.id}`, ruleId: null, message: quantityResult.error.message, field: "quantity" });
+    }
+
+    const priceResult = expressionEnv.evaluate(item.price, context());
+    let lineMinorUnits: bigint | null = null;
+    if (priceResult.status === "success") {
+      if (typeof priceResult.value === "number" && Number.isFinite(priceResult.value)) {
+        const precision = model.pricing?.pricePrecision ?? 2;
+        unitPrice = roundHalfAwayFromZero(priceResult.value, precision);
+        const minor = decimalToMinorUnits(unitPrice, precision);
+        if (minor === null) {
+          status = "error";
+          errors.push({ target: `position:${item.id}`, ruleId: null, message: "Unit price is not safely representable", field: "price" });
+        } else if (quantity !== null) {
+          lineMinorUnits = minor * BigInt(quantity);
+          if (lineMinorUnits > BigInt(Number.MAX_SAFE_INTEGER) || lineMinorUnits < -BigInt(Number.MAX_SAFE_INTEGER)) {
+            status = "error";
+            lineMinorUnits = null;
+            errors.push({ target: `position:${item.id}`, ruleId: null, message: "Line total exceeds safe export range", field: "total" });
+          } else {
+            positionTotal = Number(lineMinorUnits) / (10 ** (model.pricing?.pricePrecision ?? 2));
+          }
+        }
+      } else {
+        status = "error";
+        errors.push({ target: `position:${item.id}`, ruleId: null, message: "Price expression must return finite double", field: "price" });
+      }
+    } else if (priceResult.status === "unknown") {
+      if ((status as "ok" | "incomplete" | "error") !== "error") status = "incomplete";
+    } else {
+      status = "error";
+      errors.push({ target: `position:${item.id}`, ruleId: null, message: priceResult.error.message, field: "price" });
+    }
+
+    for (const [key, entry] of Object.entries(item.data ?? {})) {
+      const expression = typeof entry === "string" ? entry : entry.textKey;
+      const value = expressionEnv.evaluate(expression, context());
+      if (value.status === "success") {
+        if (typeof entry === "object") dataOutput[key] = { textKey: typeof value.value === "string" ? value.value : "" };
+        else if (typeof value.value === "string" || typeof value.value === "number" || typeof value.value === "boolean") dataOutput[key] = value.value;
+        else dataOutput[key] = null;
+      } else if (value.status === "unknown") dataOutput[key] = null;
+      else {
+        status = "error";
+        dataOutput[key] = null;
+        errors.push({ target: `position:${item.id}`, ruleId: null, message: value.error.message, field: "data", dataKey: key });
+      }
+    }
+
+    if (status !== "error" && (article === null || quantity === null || unitPrice === null)) status = "incomplete";
+    if (status === "ok" && lineMinorUnits !== null) {
+      if (totalMinorUnits !== null) totalMinorUnits += lineMinorUnits;
+      if (totalMinorUnits !== null && (totalMinorUnits > BigInt(Number.MAX_SAFE_INTEGER) || totalMinorUnits < -BigInt(Number.MAX_SAFE_INTEGER))) {
+        totalMinorUnits = null;
+        status = "error";
+        errors.push({ target: "result:total", ruleId: null, message: "Aggregate total exceeds safe export range", field: "total" });
+      }
+    } else if (status !== "ok") {
+      totalMinorUnits = null;
+    }
+
+    positions.push({
+      id: item.id,
+      status,
+      article,
+      nameKey: item.nameKey ?? `${item.id}.name`,
+      descriptionKey: item.descriptionKey ?? `${item.id}.description`,
+      quantity,
+      unitPrice,
+      total: positionTotal,
+      data: dataOutput,
+      origin: model.variables.filter((variable) => origin.has(variable.id)).map((variable) => variable.id),
+      tainted,
+      errorDerived: false,
+    });
+  }
+
+  if (!model.items || model.items.length === 0) totalMinorUnits = 0n;
 
   const blockers: Blocker[] = [];
   for (const variable of model.variables) {
@@ -620,6 +899,11 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   for (const [errorIndex, error] of errors.entries()) {
     blockers.push({ kind: "error", ref: error.target, errorIndex });
   }
+  for (const position of positions) {
+    if (position.status === "undetermined" || position.status === "incomplete") {
+      blockers.push({ kind: "position", ref: `position:${position.id}`, status: position.status });
+    }
+  }
 
   return {
     state: {
@@ -632,5 +916,50 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       completion: { canFinish: blockers.length === 0, blockers },
     },
     effectiveValues,
+    positions,
+    totalMinorUnits,
+  };
+}
+
+export function buildResult(model: Model, evaluation: Evaluation, status: ResultStatus): Result {
+  if (status === "final" && !evaluation.state.completion.canFinish) {
+    throw new Error("Cannot build a final result for an evaluation that cannot finish");
+  }
+
+  const precision = model.pricing?.pricePrecision ?? 2;
+  const exportMinor = (minor: bigint | null): number | null => {
+    if (minor === null) return null;
+    if (minor === 0n) return 0;
+    const sign = minor < 0n ? "-" : "";
+    const absolute = minor < 0n ? -minor : minor;
+    const scale = 10n ** BigInt(precision);
+    const whole = absolute / scale;
+    const fraction = (absolute % scale).toString().padStart(precision, "0");
+    const text = precision === 0 ? `${sign}${whole}` : `${sign}${whole}.${fraction}`;
+    const result = Number(text);
+    return Object.is(result, -0) ? 0 : result;
+  };
+
+  let total: number | null = null;
+  if (evaluation.totalMinorUnits !== null) total = exportMinor(evaluation.totalMinorUnits);
+  if (evaluation.positions.some((position) => position.status !== "ok")) total = null;
+
+  return {
+    status,
+    currency: model.pricing?.currency ?? null,
+    items: evaluation.positions.map((position) => {
+      if (position.status !== "ok") {
+        return {
+          ...position,
+          quantity: position.quantity,
+          unitPrice: position.unitPrice,
+          total: position.total,
+        };
+      }
+      return position;
+    }),
+    total,
+    conflicts: evaluation.state.conflicts,
+    errors: evaluation.state.errors,
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildSectionTree, compileDependencyGraph, evaluate, loadModel, nextOpenParameter } from "../src/core/index.js";
+import { buildResult, buildSectionTree, compileDependencyGraph, evaluate, loadModel, nextOpenParameter } from "../src/core/index.js";
 
 const desk = `
 schemaVersion: 1
@@ -66,5 +66,25 @@ describe("WP3 variable evaluation", () => {
       variables: ["width", "depth", "area"],
     }));
     expect(nextOpenParameter(model, result)?.id).toBe("width");
+  });
+
+  test("builds a provisional desk result and a final result", () => {
+    const model = loadModel(desk + `
+pricing: {currency: EUR, pricePrecision: 2}
+items:
+  - id: desk
+    article: 'isPremium ? "DSK-OAK" : "DSK-STD"'
+    price: 'double(width) * pricePerCm'
+`);
+    const provisional = evaluate(model, {});
+    expect(buildResult(model, provisional, "provisional").total).toBeNull();
+
+    const finalEvaluation = evaluate(model, { material: "oak", width: 120 });
+    expect(finalEvaluation.state.completion.canFinish).toBe(true);
+    expect(buildResult(model, finalEvaluation, "final")).toEqual(expect.objectContaining({
+      status: "final",
+      currency: "EUR",
+      total: 180,
+    }));
   });
 });
