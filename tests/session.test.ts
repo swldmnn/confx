@@ -252,13 +252,13 @@ variables:
     const id = (await startSession(modelPath, { storeDir })).data.sessionId;
     const path = join(storeDir, `${id}.json`);
     const stored = JSON.parse(await readFile(path, "utf8")) as { engineVersion: string };
-    stored.engineVersion = "1.0.1";
+    stored.engineVersion = "2.0.1";
     await writeFile(path, JSON.stringify(stored));
     const observed = await getState(id, { storeDir });
-    expect(observed.notices).toEqual([{ kind: "engine_version_changed", fromVersion: "1.0.1", toVersion: "1.0.0" }]);
+    expect(observed.notices).toEqual([{ kind: "engine_version_changed", fromVersion: "2.0.1", toVersion: "2.0.0" }]);
     expect(observed.data.flags.engineChanged).toBe(false);
     expect((await getState(id, { storeDir })).notices).toEqual([]);
-    stored.engineVersion = "0.0.0";
+    stored.engineVersion = "1.0.0";
     await writeFile(path, JSON.stringify(stored));
     await expect(getState(id, { storeDir })).rejects.toMatchObject({ code: "engine_changed" });
     const accepted = await getState(id, { storeDir, force: true });
@@ -313,7 +313,7 @@ variables:
       inputs: { width: 10 },
       inputDefinitions: { width: { kind: "parameter", type: "int", multiple: false } },
       model: { kind: "embedded", model: modelText, translations: {} },
-      modelVersion: "1", schemaVersion: 1, engineVersion: "1.0.0",
+      modelVersion: "1", schemaVersion: 1, engineVersion: "2.0.0",
       acceptedChanges: [], sourceChanges: [], derivedFrom: null, dataChanges: [],
     });
     await unlink(modelPath);

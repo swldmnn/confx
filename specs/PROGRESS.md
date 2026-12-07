@@ -46,7 +46,7 @@ Verified desk result:
 - Static choice literals, integer bounds and constant-internal precision checks
 - Signed 64-bit CEL integer literals are validated, including the minimum-value exception
 - Double arithmetic and conversions reject non-finite intermediate results and division by zero
-- Evaluator major version is 1; older unfinished sessions require one-time `force` acceptance
+- Evaluator major version is 2; older unfinished sessions require one-time `force` acceptance
 - Guarded assignment, unreachable internal default and unused-internal warnings
 - Translation YAML errors identify the locale; validation diagnostics are deterministically ordered
 - Malformed translation contents are collected across locales rather than stopping at the first
@@ -59,6 +59,7 @@ Verified desk result:
 - Effective-availability and default-validation graph edges apply only to parameters
 - Invalid CEL cannot silently produce an empty dependency list
 - State exposes declared rule targets and question-ordered mandatory blockers
+- Empty calculated multiple choices are absent from effective values and the CEL presence map
 - Optional choice state fields are omitted when not applicable, including in core responses
 - Conflicts, errors and warning arrays are ordered before blocker indexes are assigned
 - Non-boolean rule guards produce evaluation errors; selected expression errors retain rule provenance

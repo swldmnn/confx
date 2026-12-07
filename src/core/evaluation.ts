@@ -677,7 +677,8 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
           errors.push({ target: node, ruleId: active, message: `Rule result is invalid for ${variable.type}` });
         } else {
           outcomeStatus = "ok";
-          outcomeValue = result.value;
+          outcomeValue = variable?.type === "choice" && variable.multiple && Array.isArray(result.value) && result.value.length === 0
+            ? null : result.value;
           if (variable?.type === "float" && typeof outcomeValue === "number" && variable.precision !== undefined) {
             outcomeValue = roundHalfAwayFromZero(outcomeValue, variable.precision);
           }

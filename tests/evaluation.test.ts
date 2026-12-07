@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildResult, buildSectionTree, compileDependencyGraph, evaluate, generatedRuleId, loadModel, nextOpenParameter } from "../src/core/index.js";
+import { buildResult, buildSectionTree, compileDependencyGraph, evaluate, generatedRuleId, loadModel, nextOpenParameter, validateModel } from "../src/core/index.js";
 
 const desk = `
 schemaVersion: 1
@@ -343,6 +343,24 @@ items:
       expect.objectContaining({ target: "position:item", field: "when" }),
     ]);
     expect(evaluation.state.completion.canFinish).toBe(false);
+  });
+
+  test("treats an empty calculated multiple choice as absent", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: colors, kind: output, type: choice, multiple: true, choices: [{id: red}]}
+  - {id: present, kind: output, type: bool}
+rules:
+  - {target: colors, expr: '["red"].filter(x, false)'}
+  - {target: present, expr: 'has(set.colors)'}
+`);
+    expect(validateModel(model).filter((entry) => entry.severity === "error")).toEqual([]);
+    const result = evaluate(model, {});
+    expect(result.state.targets.colors).toMatchObject({ status: "ok", active: "colors#1" });
+    expect(result.state.variables.colors).toMatchObject({ status: "unknown", value: null, source: "rule" });
+    expect(result.state.variables.present?.value).toBe(false);
   });
 
   test("rejects calculated values outside their type or safe export range", () => {
