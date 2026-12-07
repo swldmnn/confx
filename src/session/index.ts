@@ -29,6 +29,8 @@ import {
   type ModelReference,
   type SourceChange,
   type DerivedFrom,
+  type ValidationData,
+  type ValidationDiagnostic,
 } from "../core/index.js";
 
 type SessionSnapshot = {
@@ -203,9 +205,29 @@ async function loadPathModel(modelPath: string): Promise<{ modelText: string; tr
     }
   }
   model = loadModel(modelText, translations);
-  const diagnostics = validateModel(model, translations).filter((entry) => entry.severity === "error");
-  if (diagnostics.length > 0) throw new ConfxError("model_invalid", "Invalid model", { diagnostics });
+  const diagnostics = validateModel(model, translations);
+  if (diagnostics.some((entry) => entry.severity === "error")) throw new ConfxError("model_invalid", "Invalid model", { diagnostics });
   return { modelText, translations, model };
+}
+
+export async function validateModelFile(modelPath: string): Promise<SessionResponse<ValidationData>> {
+  try {
+    const { model, translations } = await loadPathModel(modelPath);
+    const diagnostics = validateModel(model, translations);
+    return { data: { valid: !diagnostics.some((entry) => entry.severity === "error"), diagnostics }, notices: [] };
+  } catch (error) {
+    if (error instanceof ConfxError && error.code === "model_invalid" && error.details) {
+      return { data: { valid: false, diagnostics: error.details.diagnostics }, notices: [] };
+    }
+    if (error instanceof ConfxError && error.code === "unsupported_schema_version") {
+      const diagnostic: ValidationDiagnostic = {
+        severity: "error", code: "unsupported_schema_version", source: "model", locale: null,
+        path: ["schemaVersion"], message: error.message, line: null, column: null,
+      };
+      return { data: { valid: false, diagnostics: [diagnostic] }, notices: [] };
+    }
+    throw error;
+  }
 }
 
 function sessionState(

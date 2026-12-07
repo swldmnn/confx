@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 // Thin JSON CLI wrapper over the session API (specs/CORE_SPEC.md 6.3).
-import { readFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
 import {
   ConfxError,
   finishSession,
@@ -11,8 +9,7 @@ import {
   resetParameter,
   setParameterFromText,
   startSession,
-  loadModel,
-  validateModel,
+  validateModelFile,
   type Value,
 } from "../session/index.js";
 
@@ -90,50 +87,9 @@ async function run(): Promise<void> {
     if (args.length !== 1 || args[0]?.startsWith("--")) usage("validate requires a model path");
     const modelPath = args[0]!;
     if (force || modelOption.value !== null || locale !== null || sessionId !== null) usage("Invalid option for validate");
-    const absolute = resolve(modelPath);
-    const modelText = await readFile(absolute, "utf8").catch((error) => {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        throw new ConfxError("model_not_found", `Model not found: ${modelPath}`, { path: modelPath });
-      }
-      throw new ConfxError("model_source_error", `Could not read model: ${modelPath}`, { path: modelPath, operation: "read" });
-    });
-    let model: ReturnType<typeof loadModel>;
-    try {
-      model = loadModel(modelText);
-    } catch (error) {
-      if (error instanceof ConfxError && error.code === "model_invalid") {
-        writeSuccess({ data: { valid: false, diagnostics: error.details?.diagnostics ?? [] }, notices: [] });
-        process.exitCode = 2;
-        return;
-      }
-      if (error instanceof ConfxError && error.code === "unsupported_schema_version") {
-        writeSuccess({ data: { valid: false, diagnostics: [{ severity: "error", code: "unsupported_schema_version", source: "model", locale: null, path: ["schemaVersion"], message: error.message, line: null, column: null }] }, notices: [] });
-        process.exitCode = 2;
-        return;
-      }
-      throw error;
-    }
-    const translations: Record<string, string> = {};
-    if (model.translations) {
-      for (const [localeId, relativePath] of Object.entries(model.translations)) {
-        const path = resolve(dirname(absolute), relativePath);
-        try {
-          translations[localeId] = await readFile(path, "utf8");
-        } catch {
-          throw new ConfxError("model_source_error", `Could not read translation: ${relativePath}`, { path, operation: "read" });
-        }
-      }
-      const withTranslations = loadModel(modelText, translations);
-      const diagnostics = validateModel(withTranslations);
-      const valid = !diagnostics.some((diagnostic) => diagnostic.severity === "error");
-      writeSuccess({ data: { valid, diagnostics }, notices: [] });
-      if (!valid) process.exitCode = 2;
-      return;
-    }
-    const diagnostics = validateModel(model);
-    const valid = !diagnostics.some((diagnostic) => diagnostic.severity === "error");
-    writeSuccess({ data: { valid, diagnostics }, notices: [] });
-    if (!valid) process.exitCode = 2;
+    const response = await validateModelFile(modelPath);
+    writeSuccess(response);
+    if (!response.data.valid) process.exitCode = 2;
     return;
   }
 

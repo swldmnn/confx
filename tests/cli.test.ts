@@ -57,4 +57,23 @@ variables:
     expect(cli("state", "--session", "missing", "--store", dir).status).toBe(3);
     expect(cli("start", model, "--initial-values", "{").status).toBe(1);
   });
+
+  test("returns diagnostics for invalid translations and source errors for missing translations", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "confx-cli-"));
+    temporaryDirs.push(dir);
+    const model = join(dir, "model.yaml");
+    const translation = join(dir, "en.yaml");
+    await writeFile(model, `
+schemaVersion: 1
+modelVersion: "1"
+defaultLocale: en
+translations: {en: en.yaml}
+variables:
+  - {id: width, kind: parameter, type: int}
+`);
+    await writeFile(translation, "width.name: [invalid]\n");
+    expect(cli("validate", model)).toMatchObject({ status: 2, body: { data: { valid: false, diagnostics: expect.any(Array) } } });
+    await rm(translation);
+    expect(cli("validate", model)).toMatchObject({ status: 3, body: { error: { code: "model_source_error" } } });
+  });
 });

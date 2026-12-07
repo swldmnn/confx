@@ -66,6 +66,7 @@ Verified desk result:
 - Explicit model source switches are checked and audited
 - Validate, start, set, reset, state, next, lines and finish CLI commands
 - CLI parses typed values and tests validation, refusal, lock and usage exit codes
+- Model-file validation returns diagnostics for parsing, schema and semantic failures
 
 ## Remaining before full M1
 
