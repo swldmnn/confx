@@ -276,6 +276,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   const effectiveValues = new Map<string, unknown>();
   const targets: Record<string, TargetState> = {};
   const conflicts: Conflict[] = [];
+  const conflictTargets: Array<string | null> = [];
   const errors: EvalError[] = [];
   const warnings: Warning[] = [];
   const variables: Record<string, VariableState> = {};
@@ -347,6 +348,11 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   const rejectDefault = (variable: Variable, reason: Conflict["kind"], ruleId: string | null): void => {
     variables[variable.id]!.defaultRejected = { reason, ruleId };
     warnings.push({ variable: variable.id, kind: "default_rejected", reason, ruleId });
+  };
+
+  const addConflict = (conflict: Conflict, constraint: string | null): void => {
+    conflicts.push(conflict);
+    conflictTargets.push(constraint);
   };
 
   for (const node of graph.topologicalOrder) {
@@ -472,7 +478,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
             variables[variable.id]!.value = publicValue(variable, celInput(variable, rawInput));
             variables[variable.id]!.status = "known";
             variables[variable.id]!.source = "input";
-            conflicts.push({ variable: variable.id, choice: null, kind: "unavailable", ruleId: null, causedBy: [], root: true });
+            addConflict({ variable: variable.id, choice: null, kind: "unavailable", ruleId: successfulRule(`${variable.id}.available`), causedBy: [], root: true }, `${variable.id}.available`);
           } else if (variable.default !== undefined) {
             rejectDefault(variable, "unavailable", successfulRule(`${variable.id}.available`));
           }
@@ -636,16 +642,16 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       const max = state.max;
       if ((min !== null && value < min) || (max !== null && value > max)) {
         const violatedTarget = min !== null && value < min
-          ? targets[`${variable.id}.min`]
-          : targets[`${variable.id}.max`];
-        conflicts.push({
+          ? `${variable.id}.min`
+          : `${variable.id}.max`;
+        addConflict({
           variable: variable.id,
           choice: null,
           kind: "out_of_range",
-          ruleId: violatedTarget?.active ?? null,
+          ruleId: successfulRule(violatedTarget),
           causedBy: [],
           root: true,
-        });
+        }, violatedTarget);
       }
     }
 
@@ -657,14 +663,14 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
         valid = false;
       }
       if (!valid) {
-        conflicts.push({
+        addConflict({
           variable: variable.id,
           choice: null,
           kind: "pattern_mismatch",
           ruleId: null,
           causedBy: [],
           root: true,
-        });
+        }, null);
       }
     }
 
@@ -675,23 +681,24 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       for (const choiceId of selected) {
         const choice = state.choices?.find((candidate) => candidate.id === choiceId);
         if (!choice) {
-          conflicts.push({
+          addConflict({
             variable: variable.id,
             choice: variable.multiple ? choiceId : null,
             kind: "invalid_choice",
             ruleId: null,
             causedBy: [],
             root: true,
-          });
+          }, null);
         } else if (!choice.available) {
-          conflicts.push({
+          const target = `${variable.id}.choices.${choiceId}.available`;
+          addConflict({
             variable: variable.id,
             choice: variable.multiple ? choiceId : null,
             kind: "unavailable",
-            ruleId: null,
+            ruleId: successfulRule(target),
             causedBy: [],
             root: true,
-          });
+          }, target);
         }
       }
     }
@@ -705,7 +712,24 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       })
       .map((conflict) => conflict.variable),
   );
-  for (const id of conflictingAvailable) variables[id]!.tainted = true;
+  for (const conflict of conflicts) variables[conflict.variable]!.tainted = true;
+
+  for (const [index, conflict] of conflicts.entries()) {
+    const target = conflictTargets[index];
+    if (!target) continue;
+    const visited = new Set<string>();
+    const pending = [...(graph.edges.get(target) ?? [])];
+    while (pending.length > 0) {
+      const node = pending.pop()!;
+      if (visited.has(node)) continue;
+      visited.add(node);
+      pending.push(...(graph.edges.get(node) ?? []));
+    }
+    conflict.causedBy = model.variables
+      .filter((variable) => variable.id !== conflict.variable && conflictingAvailable.has(variable.id) && visited.has(variable.id))
+      .map((variable) => variable.id);
+    conflict.root = conflict.causedBy.length === 0;
+  }
 
   const taintedNodes = new Set<string>();
   for (const id of conflictingAvailable) taintedNodes.add(id);
@@ -767,10 +791,9 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       }
     }
 
-    const tainted = [...origin].some((variableId) => {
-      const state = variables[variableId];
-      return state?.tainted === true && state.available;
-    });
+    const tainted = expressions.some((expression) =>
+      expressionReferences(model, expression).some((variableId) => taintedNodes.has(variableId)),
+    );
 
     if (item.when) {
       const guard = expressionEnv.evaluate(item.when, context());
@@ -786,7 +809,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
           unitPrice: null,
           total: null,
           data: Object.fromEntries(Object.keys(item.data ?? {}).map((key) => [key, null])),
-          origin: model.variables.filter((variable) => origin.has(variable.id)).map((variable) => variable.id),
+          origin: model.variables.filter((variable) => variable.kind === "parameter" && origin.has(variable.id)).map((variable) => variable.id),
           tainted,
           errorDerived: false,
         });
@@ -807,7 +830,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
           unitPrice: null,
           total: null,
           data: Object.fromEntries(Object.keys(item.data ?? {}).map((key) => [key, null])),
-          origin: model.variables.filter((variable) => origin.has(variable.id)).map((variable) => variable.id),
+          origin: model.variables.filter((variable) => variable.kind === "parameter" && origin.has(variable.id)).map((variable) => variable.id),
           tainted,
           errorDerived: false,
         });
@@ -917,7 +940,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       unitPrice,
       total: positionTotal,
       data: dataOutput,
-      origin: model.variables.filter((variable) => origin.has(variable.id)).map((variable) => variable.id),
+      origin: model.variables.filter((variable) => variable.kind === "parameter" && origin.has(variable.id)).map((variable) => variable.id),
       tainted,
       errorDerived: false,
     });

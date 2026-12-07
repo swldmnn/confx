@@ -133,6 +133,48 @@ describe("WP3 variable evaluation", () => {
     }));
   });
 
+  test("reports reciprocal conflict causes without tainting value nodes through unrelated attributes", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: first, kind: parameter, type: int}
+  - {id: second, kind: parameter, type: int}
+  - {id: copy, kind: output, type: int}
+rules:
+  - {id: first_limit, target: first.max, expr: 'second - 1'}
+  - {id: second_limit, target: second.max, expr: 'first - 10'}
+  - {target: copy, expr: 'first'}
+`);
+    const result = evaluate(model, { first: 10, second: 5 });
+    expect(result.state.conflicts).toEqual([
+      expect.objectContaining({ variable: "first", ruleId: "first_limit", causedBy: ["second"], root: false }),
+      expect.objectContaining({ variable: "second", ruleId: "second_limit", causedBy: ["first"], root: false }),
+    ]);
+    expect(result.state.variables.copy?.tainted).toBe(true);
+
+    const oneConflict = evaluate(model, { first: 1, second: 5 });
+    expect(oneConflict.state.variables.first?.tainted).toBe(true);
+    expect(oneConflict.state.variables.copy?.tainted).toBe(false);
+  });
+
+  test("marks hidden conflicting inputs tainted without seeding downstream taint", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: hidden, kind: parameter, type: int}
+  - {id: present, kind: output, type: bool}
+rules:
+  - {id: hide, target: hidden.available, expr: 'false'}
+  - {target: present, expr: 'has(set.hidden)'}
+`);
+    const result = evaluate(model, { hidden: 2 });
+    expect(result.state.conflicts).toContainEqual(expect.objectContaining({ variable: "hidden", ruleId: "hide" }));
+    expect(result.state.variables.hidden?.tainted).toBe(true);
+    expect(result.state.variables.present).toMatchObject({ value: false, tainted: false });
+  });
+
   test("evaluates calculated and constant internals", () => {
     const model = loadModel(desk);
     const result = evaluate(model, { material: "oak", width: 120 });
