@@ -1,0 +1,947 @@
+[
+  {
+    "ok": true,
+    "op": "validateModel",
+    "value": []
+  },
+  {
+    "ok": true,
+    "op": "evaluate",
+    "value": {
+      "completion": {
+        "blockers": [
+          {
+            "kind": "position",
+            "ref": "position:item",
+            "status": "undetermined"
+          }
+        ],
+        "canFinish": false
+      },
+      "conflicts": [],
+      "errors": [],
+      "sections": [],
+      "targets": {
+        "fallback": {
+          "active": null,
+          "rules": [
+            "fallback#1"
+          ],
+          "status": "undecided"
+        },
+        "fault": {
+          "active": "fault#1",
+          "rules": [
+            "fault#1"
+          ],
+          "status": "undecided"
+        },
+        "safe": {
+          "active": "safe#1",
+          "rules": [
+            "safe#1"
+          ],
+          "status": "ok"
+        },
+        "width.max": {
+          "active": null,
+          "rules": [
+            "width.max#1"
+          ],
+          "status": "undecided"
+        }
+      },
+      "variables": {
+        "divisor": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "divisor.description",
+          "errorDerived": false,
+          "id": "divisor",
+          "kind": "parameter",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "divisor.name",
+          "section": null,
+          "source": "none",
+          "status": "unset",
+          "tainted": false,
+          "type": "int",
+          "value": null
+        },
+        "fallback": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "fallback.description",
+          "errorDerived": false,
+          "id": "fallback",
+          "kind": "internal",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "fallback.name",
+          "section": null,
+          "source": "default",
+          "status": "known",
+          "tainted": false,
+          "type": "int",
+          "value": 8
+        },
+        "fault": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "fault.description",
+          "errorDerived": false,
+          "id": "fault",
+          "kind": "internal",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "fault.name",
+          "section": null,
+          "source": "rule",
+          "status": "unknown",
+          "tainted": false,
+          "type": "int",
+          "value": null
+        },
+        "gate": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "gate.description",
+          "errorDerived": false,
+          "id": "gate",
+          "kind": "parameter",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "gate.name",
+          "section": null,
+          "source": "none",
+          "status": "unset",
+          "tainted": false,
+          "type": "bool",
+          "value": null
+        },
+        "safe": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "safe.description",
+          "errorDerived": false,
+          "id": "safe",
+          "kind": "output",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "safe.name",
+          "section": null,
+          "source": "rule",
+          "status": "known",
+          "tainted": false,
+          "type": "bool",
+          "value": false
+        },
+        "width": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "width.description",
+          "errorDerived": false,
+          "id": "width",
+          "kind": "parameter",
+          "mandatory": true,
+          "max": 200,
+          "min": 1,
+          "multiple": false,
+          "nameKey": "width.name",
+          "section": null,
+          "source": "default",
+          "status": "known",
+          "tainted": false,
+          "type": "int",
+          "value": 100
+        }
+      },
+      "warnings": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "buildResult",
+    "value": {
+      "conflicts": [],
+      "currency": "EUR",
+      "errors": [],
+      "items": [
+        {
+          "article": null,
+          "data": {
+            "faultValue": null
+          },
+          "descriptionKey": "item.description",
+          "errorDerived": false,
+          "id": "item",
+          "nameKey": "item.name",
+          "origin": [
+            "gate",
+            "width",
+            "divisor"
+          ],
+          "quantity": null,
+          "status": "undetermined",
+          "tainted": false,
+          "total": null,
+          "unitPrice": null
+        }
+      ],
+      "status": "provisional",
+      "total": null
+    }
+  },
+  {
+    "ok": true,
+    "op": "evaluate",
+    "value": {
+      "completion": {
+        "blockers": [
+          {
+            "kind": "open_mandatory",
+            "ref": "width"
+          },
+          {
+            "kind": "position",
+            "ref": "position:item",
+            "status": "incomplete"
+          }
+        ],
+        "canFinish": false
+      },
+      "conflicts": [],
+      "errors": [],
+      "sections": [],
+      "targets": {
+        "fallback": {
+          "active": "fallback#1",
+          "rules": [
+            "fallback#1"
+          ],
+          "status": "ok"
+        },
+        "fault": {
+          "active": "fault#1",
+          "rules": [
+            "fault#1"
+          ],
+          "status": "undecided"
+        },
+        "safe": {
+          "active": "safe#1",
+          "rules": [
+            "safe#1"
+          ],
+          "status": "ok"
+        },
+        "width.max": {
+          "active": "width.max#1",
+          "rules": [
+            "width.max#1"
+          ],
+          "status": "ok"
+        }
+      },
+      "variables": {
+        "divisor": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "divisor.description",
+          "errorDerived": false,
+          "id": "divisor",
+          "kind": "parameter",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "divisor.name",
+          "section": null,
+          "source": "none",
+          "status": "unset",
+          "tainted": false,
+          "type": "int",
+          "value": null
+        },
+        "fallback": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "fallback.description",
+          "errorDerived": false,
+          "id": "fallback",
+          "kind": "internal",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "fallback.name",
+          "section": null,
+          "source": "rule",
+          "status": "known",
+          "tainted": false,
+          "type": "int",
+          "value": 10
+        },
+        "fault": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "fault.description",
+          "errorDerived": false,
+          "id": "fault",
+          "kind": "internal",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "fault.name",
+          "section": null,
+          "source": "rule",
+          "status": "unknown",
+          "tainted": false,
+          "type": "int",
+          "value": null
+        },
+        "gate": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "gate.description",
+          "errorDerived": false,
+          "id": "gate",
+          "kind": "parameter",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "gate.name",
+          "section": null,
+          "source": "input",
+          "status": "known",
+          "tainted": false,
+          "type": "bool",
+          "value": true
+        },
+        "safe": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "safe.description",
+          "errorDerived": false,
+          "id": "safe",
+          "kind": "output",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "safe.name",
+          "section": null,
+          "source": "rule",
+          "status": "known",
+          "tainted": false,
+          "type": "bool",
+          "value": false
+        },
+        "width": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "defaultRejected": {
+            "reason": "out_of_range",
+            "ruleId": "width.max#1"
+          },
+          "descriptionKey": "width.description",
+          "errorDerived": false,
+          "id": "width",
+          "kind": "parameter",
+          "mandatory": true,
+          "max": 50,
+          "min": 1,
+          "multiple": false,
+          "nameKey": "width.name",
+          "section": null,
+          "source": "none",
+          "status": "unset",
+          "tainted": false,
+          "type": "int",
+          "value": null
+        }
+      },
+      "warnings": [
+        {
+          "kind": "default_rejected",
+          "reason": "out_of_range",
+          "ruleId": "width.max#1",
+          "variable": "width"
+        }
+      ]
+    }
+  },
+  {
+    "ok": true,
+    "op": "evaluate",
+    "value": {
+      "completion": {
+        "blockers": [
+          {
+            "conflictIndex": 0,
+            "kind": "conflict",
+            "ref": "width"
+          }
+        ],
+        "canFinish": false
+      },
+      "conflicts": [
+        {
+          "causedBy": [],
+          "choice": null,
+          "kind": "out_of_range",
+          "root": true,
+          "ruleId": "width.max#1",
+          "variable": "width"
+        }
+      ],
+      "errors": [],
+      "sections": [],
+      "targets": {
+        "fallback": {
+          "active": "fallback#1",
+          "rules": [
+            "fallback#1"
+          ],
+          "status": "ok"
+        },
+        "fault": {
+          "active": "fault#1",
+          "rules": [
+            "fault#1"
+          ],
+          "status": "ok"
+        },
+        "safe": {
+          "active": "safe#1",
+          "rules": [
+            "safe#1"
+          ],
+          "status": "ok"
+        },
+        "width.max": {
+          "active": "width.max#1",
+          "rules": [
+            "width.max#1"
+          ],
+          "status": "ok"
+        }
+      },
+      "variables": {
+        "divisor": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "divisor.description",
+          "errorDerived": false,
+          "id": "divisor",
+          "kind": "parameter",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "divisor.name",
+          "section": null,
+          "source": "input",
+          "status": "known",
+          "tainted": false,
+          "type": "int",
+          "value": 2
+        },
+        "fallback": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "fallback.description",
+          "errorDerived": false,
+          "id": "fallback",
+          "kind": "internal",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "fallback.name",
+          "section": null,
+          "source": "rule",
+          "status": "known",
+          "tainted": false,
+          "type": "int",
+          "value": 10
+        },
+        "fault": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "fault.description",
+          "errorDerived": false,
+          "id": "fault",
+          "kind": "internal",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "fault.name",
+          "section": null,
+          "source": "rule",
+          "status": "known",
+          "tainted": false,
+          "type": "int",
+          "value": 5
+        },
+        "gate": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "gate.description",
+          "errorDerived": false,
+          "id": "gate",
+          "kind": "parameter",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "gate.name",
+          "section": null,
+          "source": "input",
+          "status": "known",
+          "tainted": false,
+          "type": "bool",
+          "value": true
+        },
+        "safe": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "safe.description",
+          "errorDerived": false,
+          "id": "safe",
+          "kind": "output",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "safe.name",
+          "section": null,
+          "source": "rule",
+          "status": "known",
+          "tainted": false,
+          "type": "bool",
+          "value": false
+        },
+        "width": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "width.description",
+          "errorDerived": false,
+          "id": "width",
+          "kind": "parameter",
+          "mandatory": true,
+          "max": 50,
+          "min": 1,
+          "multiple": false,
+          "nameKey": "width.name",
+          "section": null,
+          "source": "input",
+          "status": "known",
+          "tainted": true,
+          "type": "int",
+          "value": 75
+        }
+      },
+      "warnings": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "buildResult",
+    "value": {
+      "conflicts": [
+        {
+          "causedBy": [],
+          "choice": null,
+          "kind": "out_of_range",
+          "root": true,
+          "ruleId": "width.max#1",
+          "variable": "width"
+        }
+      ],
+      "currency": "EUR",
+      "errors": [],
+      "items": [
+        {
+          "article": "10",
+          "data": {
+            "faultValue": 5
+          },
+          "descriptionKey": "item.description",
+          "errorDerived": false,
+          "id": "item",
+          "nameKey": "item.name",
+          "origin": [
+            "gate",
+            "width",
+            "divisor"
+          ],
+          "quantity": 2,
+          "status": "ok",
+          "tainted": true,
+          "total": 150.74,
+          "unitPrice": 75.37
+        }
+      ],
+      "status": "provisional",
+      "total": 150.74
+    }
+  },
+  {
+    "ok": true,
+    "op": "evaluate",
+    "value": {
+      "completion": {
+        "blockers": [
+          {
+            "errorIndex": 0,
+            "kind": "error",
+            "ref": "fault"
+          }
+        ],
+        "canFinish": false
+      },
+      "conflicts": [],
+      "errors": [
+        {
+          "message": "division by zero\n\n>    1 | 10 / divisor\n         ^",
+          "ruleId": "fault#1",
+          "target": "fault"
+        }
+      ],
+      "sections": [],
+      "targets": {
+        "fallback": {
+          "active": "fallback#1",
+          "rules": [
+            "fallback#1"
+          ],
+          "status": "ok"
+        },
+        "fault": {
+          "active": "fault#1",
+          "rules": [
+            "fault#1"
+          ],
+          "status": "error"
+        },
+        "safe": {
+          "active": "safe#1",
+          "rules": [
+            "safe#1"
+          ],
+          "status": "ok"
+        },
+        "width.max": {
+          "active": "width.max#1",
+          "rules": [
+            "width.max#1"
+          ],
+          "status": "ok"
+        }
+      },
+      "variables": {
+        "divisor": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "divisor.description",
+          "errorDerived": false,
+          "id": "divisor",
+          "kind": "parameter",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "divisor.name",
+          "section": null,
+          "source": "input",
+          "status": "known",
+          "tainted": false,
+          "type": "int",
+          "value": 0
+        },
+        "fallback": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "fallback.description",
+          "errorDerived": false,
+          "id": "fallback",
+          "kind": "internal",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "fallback.name",
+          "section": null,
+          "source": "rule",
+          "status": "known",
+          "tainted": false,
+          "type": "int",
+          "value": 10
+        },
+        "fault": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "fault.description",
+          "errorDerived": false,
+          "id": "fault",
+          "kind": "internal",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "fault.name",
+          "section": null,
+          "source": "rule",
+          "status": "error",
+          "tainted": false,
+          "type": "int",
+          "value": null
+        },
+        "gate": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "gate.description",
+          "errorDerived": false,
+          "id": "gate",
+          "kind": "parameter",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "gate.name",
+          "section": null,
+          "source": "input",
+          "status": "known",
+          "tainted": false,
+          "type": "bool",
+          "value": true
+        },
+        "safe": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "safe.description",
+          "errorDerived": true,
+          "id": "safe",
+          "kind": "output",
+          "mandatory": false,
+          "max": null,
+          "min": null,
+          "multiple": false,
+          "nameKey": "safe.name",
+          "section": null,
+          "source": "rule",
+          "status": "known",
+          "tainted": false,
+          "type": "bool",
+          "value": false
+        },
+        "width": {
+          "available": true,
+          "choices": {
+            "$undefined": true
+          },
+          "choicesFrom": {
+            "$undefined": true
+          },
+          "descriptionKey": "width.description",
+          "errorDerived": false,
+          "id": "width",
+          "kind": "parameter",
+          "mandatory": true,
+          "max": 50,
+          "min": 1,
+          "multiple": false,
+          "nameKey": "width.name",
+          "section": null,
+          "source": "input",
+          "status": "known",
+          "tainted": false,
+          "type": "int",
+          "value": 40
+        }
+      },
+      "warnings": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "buildResult",
+    "value": {
+      "conflicts": [],
+      "currency": "EUR",
+      "errors": [
+        {
+          "message": "division by zero\n\n>    1 | 10 / divisor\n         ^",
+          "ruleId": "fault#1",
+          "target": "fault"
+        }
+      ],
+      "items": [
+        {
+          "article": "10",
+          "data": {
+            "faultValue": null
+          },
+          "descriptionKey": "item.description",
+          "errorDerived": true,
+          "id": "item",
+          "nameKey": "item.name",
+          "origin": [
+            "gate",
+            "width",
+            "divisor"
+          ],
+          "quantity": 2,
+          "status": "error",
+          "tainted": false,
+          "total": 80.4,
+          "unitPrice": 40.2
+        }
+      ],
+      "status": "provisional",
+      "total": null
+    }
+  },
+  {
+    "ok": true,
+    "op": "buildResult",
+    "value": {
+      "conflicts": [],
+      "currency": "EUR",
+      "errors": [],
+      "items": [],
+      "status": "provisional",
+      "total": 0
+    }
+  }
+]

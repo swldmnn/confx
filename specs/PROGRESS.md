@@ -70,6 +70,7 @@ Verified desk result:
 - JSON-store session IDs cannot escape the configured directory
 - Injectable session store, model source, clock and session ID
 - Desk session golden covers refusal, conflict, reset, successful pricing and finished-session locking
+- Core constraints golden exercises defaults, conflicts, failed dependencies, short-circuiting and item results
 - Start, set, reset, state, next, lines and finish session APIs
 - Next-open queries support optional parameters, including from finished snapshots, via the API and CLI
 - Constant internal start overrides and empty multiple-choice reset; evaluate mutations before saving

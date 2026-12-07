@@ -1,0 +1,11 @@
+[
+  { "op": "validateModel" },
+  { "op": "evaluate", "args": { "inputs": {} } },
+  { "op": "buildResult", "args": { "inputs": {} } },
+  { "op": "evaluate", "args": { "inputs": { "gate": true } } },
+  { "op": "evaluate", "args": { "inputs": { "gate": true, "width": 75, "divisor": 2 } } },
+  { "op": "buildResult", "args": { "inputs": { "gate": true, "width": 75, "divisor": 2 } } },
+  { "op": "evaluate", "args": { "inputs": { "gate": true, "width": 40, "divisor": 0 } } },
+  { "op": "buildResult", "args": { "inputs": { "gate": true, "width": 40, "divisor": 0 } } },
+  { "op": "buildResult", "args": { "inputs": { "gate": false } } }
+]

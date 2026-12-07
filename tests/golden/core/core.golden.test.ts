@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { ConfxError, engineVersion, evaluate, hashModel, loadModel, nextOpenParameter, validateModel } from "../../../src/core/index.js";
+import { ConfxError, buildResult, engineVersion, evaluate, hashModel, loadModel, nextOpenParameter, validateModel } from "../../../src/core/index.js";
 import { defineGoldenSuite, type Operation } from "../harness.js";
 
 // Pure-core golden suite. Operations receive fixture contents as strings only: no filesystem,
@@ -43,6 +43,15 @@ const operations: Record<string, Operation<CoreContext>> = {
     ),
     (args.inputs as Record<string, unknown>) ?? {},
   ).state,
+  buildResult: (args, { fixture }) => {
+    const model = loadModel(
+      fixture["model.yaml"] ?? "",
+      Object.fromEntries(Object.entries(fixture).filter(([path]) => path.startsWith("i18n/")).map(([path, content]) =>
+        [path.includes("/de.") ? "de" : "en", content],
+      )),
+    );
+    return buildResult(model, evaluate(model, (args.inputs as Record<string, unknown>) ?? {}), "provisional");
+  },
   nextOpenParameter: (args, { fixture }) => {
     const model = loadModel(
       fixture["model.yaml"] ?? "",

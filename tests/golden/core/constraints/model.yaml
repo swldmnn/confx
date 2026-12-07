@@ -1,0 +1,17 @@
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: gate, kind: parameter, type: bool}
+  - {id: width, kind: parameter, type: int, min: 1, max: 200, default: 100, mandatory: true}
+  - {id: divisor, kind: parameter, type: int}
+  - {id: fallback, kind: internal, type: int, default: 8}
+  - {id: fault, kind: internal, type: int}
+  - {id: safe, kind: output, type: bool}
+rules:
+  - {target: width.max, when: 'gate', expr: '50'}
+  - {target: fallback, when: 'gate', expr: '10'}
+  - {target: fault, expr: '10 / divisor'}
+  - {target: safe, expr: 'false && fault > 0'}
+pricing: {currency: EUR, pricePrecision: 2}
+items:
+  - {id: item, when: 'gate', article: 'string(fallback)', quantity: '2', price: 'double(width) * 1.005', data: {faultValue: 'fault'}}
