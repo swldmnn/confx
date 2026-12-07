@@ -1,0 +1,3062 @@
+[
+  {
+    "ok": true,
+    "op": "start",
+    "value": {
+      "data": {
+        "sessionId": "golden-session",
+        "state": {
+          "acceptedChanges": [],
+          "completion": {
+            "blockers": [
+              {
+                "kind": "open_mandatory",
+                "ref": "width"
+              },
+              {
+                "kind": "open_mandatory",
+                "ref": "material"
+              },
+              {
+                "kind": "position",
+                "ref": "position:desk",
+                "status": "incomplete"
+              },
+              {
+                "kind": "position",
+                "ref": "position:oak_surcharge",
+                "status": "undetermined"
+              }
+            ],
+            "canFinish": false
+          },
+          "conflicts": [],
+          "data": null,
+          "dataChanges": [],
+          "errors": [],
+          "flags": {
+            "engineChanged": false,
+            "modelChanged": false,
+            "textsChanged": false
+          },
+          "model": "desk",
+          "modelVersion": "1.0",
+          "sections": [
+            {
+              "children": [],
+              "descriptionKey": "dimensions.description",
+              "id": "dimensions",
+              "nameKey": "dimensions.name",
+              "parent": null,
+              "variables": [
+                "width",
+                "depth",
+                "area"
+              ]
+            },
+            {
+              "children": [],
+              "descriptionKey": "material_group.description",
+              "id": "material_group",
+              "nameKey": "material_group.name",
+              "parent": null,
+              "variables": [
+                "material"
+              ]
+            }
+          ],
+          "sessionId": "golden-session",
+          "status": "unfinished",
+          "targets": {
+            "area": {
+              "active": "area_calc",
+              "rules": [
+                "area_calc"
+              ],
+              "status": "undecided"
+            },
+            "isPremium": {
+              "active": "premium_flag",
+              "rules": [
+                "premium_flag"
+              ],
+              "status": "undecided"
+            },
+            "width.max": {
+              "active": null,
+              "rules": [
+                "max_steel"
+              ],
+              "status": "undecided"
+            }
+          },
+          "variables": {
+            "area": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "area.description",
+              "errorDerived": false,
+              "id": "area",
+              "kind": "output",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "area.name",
+              "section": "dimensions",
+              "source": "rule",
+              "status": "unknown",
+              "tainted": false,
+              "type": "float",
+              "value": null
+            },
+            "depth": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "depth.description",
+              "errorDerived": false,
+              "id": "depth",
+              "kind": "parameter",
+              "mandatory": false,
+              "max": 100,
+              "min": 40,
+              "multiple": false,
+              "nameKey": "depth.name",
+              "section": "dimensions",
+              "source": "default",
+              "status": "known",
+              "tainted": false,
+              "type": "int",
+              "value": 60
+            },
+            "deskArticle": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "deskArticle.description",
+              "errorDerived": false,
+              "id": "deskArticle",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "deskArticle.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "string",
+              "value": "DSK-100"
+            },
+            "isPremium": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "isPremium.description",
+              "errorDerived": false,
+              "id": "isPremium",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "isPremium.name",
+              "section": null,
+              "source": "rule",
+              "status": "unknown",
+              "tainted": false,
+              "type": "bool",
+              "value": null
+            },
+            "material": {
+              "available": true,
+              "choices": [
+                {
+                  "available": true,
+                  "id": "oak",
+                  "nameKey": "material.choices.oak"
+                },
+                {
+                  "available": true,
+                  "id": "steel",
+                  "nameKey": "material.choices.steel"
+                }
+              ],
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "material.description",
+              "errorDerived": false,
+              "id": "material",
+              "kind": "parameter",
+              "mandatory": true,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "material.name",
+              "section": "material_group",
+              "source": "none",
+              "status": "unset",
+              "tainted": false,
+              "type": "choice",
+              "value": null
+            },
+            "premiumArticle": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "premiumArticle.description",
+              "errorDerived": false,
+              "id": "premiumArticle",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "premiumArticle.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "string",
+              "value": "DSK-OAK"
+            },
+            "pricePerCm": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "pricePerCm.description",
+              "errorDerived": false,
+              "id": "pricePerCm",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "pricePerCm.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "float",
+              "value": 1.5
+            },
+            "width": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "width.description",
+              "errorDerived": false,
+              "id": "width",
+              "kind": "parameter",
+              "mandatory": true,
+              "max": 200,
+              "min": 60,
+              "multiple": false,
+              "nameKey": "width.name",
+              "section": "dimensions",
+              "source": "none",
+              "status": "unset",
+              "tainted": false,
+              "type": "int",
+              "value": null
+            }
+          },
+          "warnings": []
+        }
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "next",
+    "value": {
+      "data": {
+        "available": true,
+        "choices": {
+          "$undefined": true
+        },
+        "choicesFrom": {
+          "$undefined": true
+        },
+        "descriptionKey": "width.description",
+        "errorDerived": false,
+        "id": "width",
+        "kind": "parameter",
+        "mandatory": true,
+        "max": 200,
+        "min": 60,
+        "multiple": false,
+        "nameKey": "width.name",
+        "section": "dimensions",
+        "source": "none",
+        "status": "unset",
+        "tainted": false,
+        "type": "int",
+        "value": null
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "finish",
+    "value": {
+      "data": {
+        "blockers": [
+          {
+            "kind": "open_mandatory",
+            "ref": "width"
+          },
+          {
+            "kind": "open_mandatory",
+            "ref": "material"
+          },
+          {
+            "kind": "position",
+            "ref": "position:desk",
+            "status": "incomplete"
+          },
+          {
+            "kind": "position",
+            "ref": "position:oak_surcharge",
+            "status": "undetermined"
+          }
+        ],
+        "finished": false,
+        "state": {
+          "acceptedChanges": [],
+          "completion": {
+            "blockers": [
+              {
+                "kind": "open_mandatory",
+                "ref": "width"
+              },
+              {
+                "kind": "open_mandatory",
+                "ref": "material"
+              },
+              {
+                "kind": "position",
+                "ref": "position:desk",
+                "status": "incomplete"
+              },
+              {
+                "kind": "position",
+                "ref": "position:oak_surcharge",
+                "status": "undetermined"
+              }
+            ],
+            "canFinish": false
+          },
+          "conflicts": [],
+          "data": null,
+          "dataChanges": [],
+          "errors": [],
+          "flags": {
+            "engineChanged": false,
+            "modelChanged": false,
+            "textsChanged": false
+          },
+          "model": "desk",
+          "modelVersion": "1.0",
+          "sections": [
+            {
+              "children": [],
+              "descriptionKey": "dimensions.description",
+              "id": "dimensions",
+              "nameKey": "dimensions.name",
+              "parent": null,
+              "variables": [
+                "width",
+                "depth",
+                "area"
+              ]
+            },
+            {
+              "children": [],
+              "descriptionKey": "material_group.description",
+              "id": "material_group",
+              "nameKey": "material_group.name",
+              "parent": null,
+              "variables": [
+                "material"
+              ]
+            }
+          ],
+          "sessionId": "golden-session",
+          "status": "unfinished",
+          "targets": {
+            "area": {
+              "active": "area_calc",
+              "rules": [
+                "area_calc"
+              ],
+              "status": "undecided"
+            },
+            "isPremium": {
+              "active": "premium_flag",
+              "rules": [
+                "premium_flag"
+              ],
+              "status": "undecided"
+            },
+            "width.max": {
+              "active": null,
+              "rules": [
+                "max_steel"
+              ],
+              "status": "undecided"
+            }
+          },
+          "variables": {
+            "area": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "area.description",
+              "errorDerived": false,
+              "id": "area",
+              "kind": "output",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "area.name",
+              "section": "dimensions",
+              "source": "rule",
+              "status": "unknown",
+              "tainted": false,
+              "type": "float",
+              "value": null
+            },
+            "depth": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "depth.description",
+              "errorDerived": false,
+              "id": "depth",
+              "kind": "parameter",
+              "mandatory": false,
+              "max": 100,
+              "min": 40,
+              "multiple": false,
+              "nameKey": "depth.name",
+              "section": "dimensions",
+              "source": "default",
+              "status": "known",
+              "tainted": false,
+              "type": "int",
+              "value": 60
+            },
+            "deskArticle": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "deskArticle.description",
+              "errorDerived": false,
+              "id": "deskArticle",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "deskArticle.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "string",
+              "value": "DSK-100"
+            },
+            "isPremium": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "isPremium.description",
+              "errorDerived": false,
+              "id": "isPremium",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "isPremium.name",
+              "section": null,
+              "source": "rule",
+              "status": "unknown",
+              "tainted": false,
+              "type": "bool",
+              "value": null
+            },
+            "material": {
+              "available": true,
+              "choices": [
+                {
+                  "available": true,
+                  "id": "oak",
+                  "nameKey": "material.choices.oak"
+                },
+                {
+                  "available": true,
+                  "id": "steel",
+                  "nameKey": "material.choices.steel"
+                }
+              ],
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "material.description",
+              "errorDerived": false,
+              "id": "material",
+              "kind": "parameter",
+              "mandatory": true,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "material.name",
+              "section": "material_group",
+              "source": "none",
+              "status": "unset",
+              "tainted": false,
+              "type": "choice",
+              "value": null
+            },
+            "premiumArticle": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "premiumArticle.description",
+              "errorDerived": false,
+              "id": "premiumArticle",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "premiumArticle.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "string",
+              "value": "DSK-OAK"
+            },
+            "pricePerCm": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "pricePerCm.description",
+              "errorDerived": false,
+              "id": "pricePerCm",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "pricePerCm.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "float",
+              "value": 1.5
+            },
+            "width": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "width.description",
+              "errorDerived": false,
+              "id": "width",
+              "kind": "parameter",
+              "mandatory": true,
+              "max": 200,
+              "min": 60,
+              "multiple": false,
+              "nameKey": "width.name",
+              "section": "dimensions",
+              "source": "none",
+              "status": "unset",
+              "tainted": false,
+              "type": "int",
+              "value": null
+            }
+          },
+          "warnings": []
+        }
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "set",
+    "value": {
+      "data": {
+        "acceptedChanges": [],
+        "completion": {
+          "blockers": [
+            {
+              "kind": "open_mandatory",
+              "ref": "width"
+            },
+            {
+              "kind": "position",
+              "ref": "position:desk",
+              "status": "incomplete"
+            }
+          ],
+          "canFinish": false
+        },
+        "conflicts": [],
+        "data": null,
+        "dataChanges": [],
+        "errors": [],
+        "flags": {
+          "engineChanged": false,
+          "modelChanged": false,
+          "textsChanged": false
+        },
+        "model": "desk",
+        "modelVersion": "1.0",
+        "sections": [
+          {
+            "children": [],
+            "descriptionKey": "dimensions.description",
+            "id": "dimensions",
+            "nameKey": "dimensions.name",
+            "parent": null,
+            "variables": [
+              "width",
+              "depth",
+              "area"
+            ]
+          },
+          {
+            "children": [],
+            "descriptionKey": "material_group.description",
+            "id": "material_group",
+            "nameKey": "material_group.name",
+            "parent": null,
+            "variables": [
+              "material"
+            ]
+          }
+        ],
+        "sessionId": "golden-session",
+        "status": "unfinished",
+        "targets": {
+          "area": {
+            "active": "area_calc",
+            "rules": [
+              "area_calc"
+            ],
+            "status": "undecided"
+          },
+          "isPremium": {
+            "active": "premium_flag",
+            "rules": [
+              "premium_flag"
+            ],
+            "status": "ok"
+          },
+          "width.max": {
+            "active": "max_steel",
+            "rules": [
+              "max_steel"
+            ],
+            "status": "ok"
+          }
+        },
+        "variables": {
+          "area": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "area.description",
+            "errorDerived": false,
+            "id": "area",
+            "kind": "output",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "area.name",
+            "section": "dimensions",
+            "source": "rule",
+            "status": "unknown",
+            "tainted": false,
+            "type": "float",
+            "value": null
+          },
+          "depth": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "depth.description",
+            "errorDerived": false,
+            "id": "depth",
+            "kind": "parameter",
+            "mandatory": false,
+            "max": 100,
+            "min": 40,
+            "multiple": false,
+            "nameKey": "depth.name",
+            "section": "dimensions",
+            "source": "default",
+            "status": "known",
+            "tainted": false,
+            "type": "int",
+            "value": 60
+          },
+          "deskArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "deskArticle.description",
+            "errorDerived": false,
+            "id": "deskArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "deskArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-100"
+          },
+          "isPremium": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "isPremium.description",
+            "errorDerived": false,
+            "id": "isPremium",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "isPremium.name",
+            "section": null,
+            "source": "rule",
+            "status": "known",
+            "tainted": false,
+            "type": "bool",
+            "value": false
+          },
+          "material": {
+            "available": true,
+            "choices": [
+              {
+                "available": true,
+                "id": "oak",
+                "nameKey": "material.choices.oak"
+              },
+              {
+                "available": true,
+                "id": "steel",
+                "nameKey": "material.choices.steel"
+              }
+            ],
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "material.description",
+            "errorDerived": false,
+            "id": "material",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "material.name",
+            "section": "material_group",
+            "source": "input",
+            "status": "known",
+            "tainted": false,
+            "type": "choice",
+            "value": "steel"
+          },
+          "premiumArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "premiumArticle.description",
+            "errorDerived": false,
+            "id": "premiumArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "premiumArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-OAK"
+          },
+          "pricePerCm": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "pricePerCm.description",
+            "errorDerived": false,
+            "id": "pricePerCm",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "pricePerCm.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "float",
+            "value": 1.5
+          },
+          "width": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "width.description",
+            "errorDerived": false,
+            "id": "width",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": 160,
+            "min": 60,
+            "multiple": false,
+            "nameKey": "width.name",
+            "section": "dimensions",
+            "source": "none",
+            "status": "unset",
+            "tainted": false,
+            "type": "int",
+            "value": null
+          }
+        },
+        "warnings": []
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "set",
+    "value": {
+      "data": {
+        "acceptedChanges": [],
+        "completion": {
+          "blockers": [
+            {
+              "conflictIndex": 0,
+              "kind": "conflict",
+              "ref": "width"
+            }
+          ],
+          "canFinish": false
+        },
+        "conflicts": [
+          {
+            "causedBy": [],
+            "choice": null,
+            "kind": "out_of_range",
+            "root": true,
+            "ruleId": "max_steel",
+            "variable": "width"
+          }
+        ],
+        "data": null,
+        "dataChanges": [],
+        "errors": [],
+        "flags": {
+          "engineChanged": false,
+          "modelChanged": false,
+          "textsChanged": false
+        },
+        "model": "desk",
+        "modelVersion": "1.0",
+        "sections": [
+          {
+            "children": [],
+            "descriptionKey": "dimensions.description",
+            "id": "dimensions",
+            "nameKey": "dimensions.name",
+            "parent": null,
+            "variables": [
+              "width",
+              "depth",
+              "area"
+            ]
+          },
+          {
+            "children": [],
+            "descriptionKey": "material_group.description",
+            "id": "material_group",
+            "nameKey": "material_group.name",
+            "parent": null,
+            "variables": [
+              "material"
+            ]
+          }
+        ],
+        "sessionId": "golden-session",
+        "status": "unfinished",
+        "targets": {
+          "area": {
+            "active": "area_calc",
+            "rules": [
+              "area_calc"
+            ],
+            "status": "ok"
+          },
+          "isPremium": {
+            "active": "premium_flag",
+            "rules": [
+              "premium_flag"
+            ],
+            "status": "ok"
+          },
+          "width.max": {
+            "active": "max_steel",
+            "rules": [
+              "max_steel"
+            ],
+            "status": "ok"
+          }
+        },
+        "variables": {
+          "area": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "area.description",
+            "errorDerived": false,
+            "id": "area",
+            "kind": "output",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "area.name",
+            "section": "dimensions",
+            "source": "rule",
+            "status": "known",
+            "tainted": true,
+            "type": "float",
+            "value": 1.08
+          },
+          "depth": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "depth.description",
+            "errorDerived": false,
+            "id": "depth",
+            "kind": "parameter",
+            "mandatory": false,
+            "max": 100,
+            "min": 40,
+            "multiple": false,
+            "nameKey": "depth.name",
+            "section": "dimensions",
+            "source": "default",
+            "status": "known",
+            "tainted": false,
+            "type": "int",
+            "value": 60
+          },
+          "deskArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "deskArticle.description",
+            "errorDerived": false,
+            "id": "deskArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "deskArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-100"
+          },
+          "isPremium": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "isPremium.description",
+            "errorDerived": false,
+            "id": "isPremium",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "isPremium.name",
+            "section": null,
+            "source": "rule",
+            "status": "known",
+            "tainted": false,
+            "type": "bool",
+            "value": false
+          },
+          "material": {
+            "available": true,
+            "choices": [
+              {
+                "available": true,
+                "id": "oak",
+                "nameKey": "material.choices.oak"
+              },
+              {
+                "available": true,
+                "id": "steel",
+                "nameKey": "material.choices.steel"
+              }
+            ],
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "material.description",
+            "errorDerived": false,
+            "id": "material",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "material.name",
+            "section": "material_group",
+            "source": "input",
+            "status": "known",
+            "tainted": false,
+            "type": "choice",
+            "value": "steel"
+          },
+          "premiumArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "premiumArticle.description",
+            "errorDerived": false,
+            "id": "premiumArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "premiumArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-OAK"
+          },
+          "pricePerCm": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "pricePerCm.description",
+            "errorDerived": false,
+            "id": "pricePerCm",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "pricePerCm.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "float",
+            "value": 1.5
+          },
+          "width": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "width.description",
+            "errorDerived": false,
+            "id": "width",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": 160,
+            "min": 60,
+            "multiple": false,
+            "nameKey": "width.name",
+            "section": "dimensions",
+            "source": "input",
+            "status": "known",
+            "tainted": true,
+            "type": "int",
+            "value": 180
+          }
+        },
+        "warnings": []
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "finish",
+    "value": {
+      "data": {
+        "blockers": [
+          {
+            "conflictIndex": 0,
+            "kind": "conflict",
+            "ref": "width"
+          }
+        ],
+        "finished": false,
+        "state": {
+          "acceptedChanges": [],
+          "completion": {
+            "blockers": [
+              {
+                "conflictIndex": 0,
+                "kind": "conflict",
+                "ref": "width"
+              }
+            ],
+            "canFinish": false
+          },
+          "conflicts": [
+            {
+              "causedBy": [],
+              "choice": null,
+              "kind": "out_of_range",
+              "root": true,
+              "ruleId": "max_steel",
+              "variable": "width"
+            }
+          ],
+          "data": null,
+          "dataChanges": [],
+          "errors": [],
+          "flags": {
+            "engineChanged": false,
+            "modelChanged": false,
+            "textsChanged": false
+          },
+          "model": "desk",
+          "modelVersion": "1.0",
+          "sections": [
+            {
+              "children": [],
+              "descriptionKey": "dimensions.description",
+              "id": "dimensions",
+              "nameKey": "dimensions.name",
+              "parent": null,
+              "variables": [
+                "width",
+                "depth",
+                "area"
+              ]
+            },
+            {
+              "children": [],
+              "descriptionKey": "material_group.description",
+              "id": "material_group",
+              "nameKey": "material_group.name",
+              "parent": null,
+              "variables": [
+                "material"
+              ]
+            }
+          ],
+          "sessionId": "golden-session",
+          "status": "unfinished",
+          "targets": {
+            "area": {
+              "active": "area_calc",
+              "rules": [
+                "area_calc"
+              ],
+              "status": "ok"
+            },
+            "isPremium": {
+              "active": "premium_flag",
+              "rules": [
+                "premium_flag"
+              ],
+              "status": "ok"
+            },
+            "width.max": {
+              "active": "max_steel",
+              "rules": [
+                "max_steel"
+              ],
+              "status": "ok"
+            }
+          },
+          "variables": {
+            "area": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "area.description",
+              "errorDerived": false,
+              "id": "area",
+              "kind": "output",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "area.name",
+              "section": "dimensions",
+              "source": "rule",
+              "status": "known",
+              "tainted": true,
+              "type": "float",
+              "value": 1.08
+            },
+            "depth": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "depth.description",
+              "errorDerived": false,
+              "id": "depth",
+              "kind": "parameter",
+              "mandatory": false,
+              "max": 100,
+              "min": 40,
+              "multiple": false,
+              "nameKey": "depth.name",
+              "section": "dimensions",
+              "source": "default",
+              "status": "known",
+              "tainted": false,
+              "type": "int",
+              "value": 60
+            },
+            "deskArticle": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "deskArticle.description",
+              "errorDerived": false,
+              "id": "deskArticle",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "deskArticle.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "string",
+              "value": "DSK-100"
+            },
+            "isPremium": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "isPremium.description",
+              "errorDerived": false,
+              "id": "isPremium",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "isPremium.name",
+              "section": null,
+              "source": "rule",
+              "status": "known",
+              "tainted": false,
+              "type": "bool",
+              "value": false
+            },
+            "material": {
+              "available": true,
+              "choices": [
+                {
+                  "available": true,
+                  "id": "oak",
+                  "nameKey": "material.choices.oak"
+                },
+                {
+                  "available": true,
+                  "id": "steel",
+                  "nameKey": "material.choices.steel"
+                }
+              ],
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "material.description",
+              "errorDerived": false,
+              "id": "material",
+              "kind": "parameter",
+              "mandatory": true,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "material.name",
+              "section": "material_group",
+              "source": "input",
+              "status": "known",
+              "tainted": false,
+              "type": "choice",
+              "value": "steel"
+            },
+            "premiumArticle": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "premiumArticle.description",
+              "errorDerived": false,
+              "id": "premiumArticle",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "premiumArticle.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "string",
+              "value": "DSK-OAK"
+            },
+            "pricePerCm": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "pricePerCm.description",
+              "errorDerived": false,
+              "id": "pricePerCm",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "pricePerCm.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "float",
+              "value": 1.5
+            },
+            "width": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "width.description",
+              "errorDerived": false,
+              "id": "width",
+              "kind": "parameter",
+              "mandatory": true,
+              "max": 160,
+              "min": 60,
+              "multiple": false,
+              "nameKey": "width.name",
+              "section": "dimensions",
+              "source": "input",
+              "status": "known",
+              "tainted": true,
+              "type": "int",
+              "value": 180
+            }
+          },
+          "warnings": []
+        }
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "reset",
+    "value": {
+      "data": {
+        "acceptedChanges": [],
+        "completion": {
+          "blockers": [
+            {
+              "kind": "open_mandatory",
+              "ref": "width"
+            },
+            {
+              "kind": "position",
+              "ref": "position:desk",
+              "status": "incomplete"
+            }
+          ],
+          "canFinish": false
+        },
+        "conflicts": [],
+        "data": null,
+        "dataChanges": [],
+        "errors": [],
+        "flags": {
+          "engineChanged": false,
+          "modelChanged": false,
+          "textsChanged": false
+        },
+        "model": "desk",
+        "modelVersion": "1.0",
+        "sections": [
+          {
+            "children": [],
+            "descriptionKey": "dimensions.description",
+            "id": "dimensions",
+            "nameKey": "dimensions.name",
+            "parent": null,
+            "variables": [
+              "width",
+              "depth",
+              "area"
+            ]
+          },
+          {
+            "children": [],
+            "descriptionKey": "material_group.description",
+            "id": "material_group",
+            "nameKey": "material_group.name",
+            "parent": null,
+            "variables": [
+              "material"
+            ]
+          }
+        ],
+        "sessionId": "golden-session",
+        "status": "unfinished",
+        "targets": {
+          "area": {
+            "active": "area_calc",
+            "rules": [
+              "area_calc"
+            ],
+            "status": "undecided"
+          },
+          "isPremium": {
+            "active": "premium_flag",
+            "rules": [
+              "premium_flag"
+            ],
+            "status": "ok"
+          },
+          "width.max": {
+            "active": "max_steel",
+            "rules": [
+              "max_steel"
+            ],
+            "status": "ok"
+          }
+        },
+        "variables": {
+          "area": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "area.description",
+            "errorDerived": false,
+            "id": "area",
+            "kind": "output",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "area.name",
+            "section": "dimensions",
+            "source": "rule",
+            "status": "unknown",
+            "tainted": false,
+            "type": "float",
+            "value": null
+          },
+          "depth": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "depth.description",
+            "errorDerived": false,
+            "id": "depth",
+            "kind": "parameter",
+            "mandatory": false,
+            "max": 100,
+            "min": 40,
+            "multiple": false,
+            "nameKey": "depth.name",
+            "section": "dimensions",
+            "source": "default",
+            "status": "known",
+            "tainted": false,
+            "type": "int",
+            "value": 60
+          },
+          "deskArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "deskArticle.description",
+            "errorDerived": false,
+            "id": "deskArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "deskArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-100"
+          },
+          "isPremium": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "isPremium.description",
+            "errorDerived": false,
+            "id": "isPremium",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "isPremium.name",
+            "section": null,
+            "source": "rule",
+            "status": "known",
+            "tainted": false,
+            "type": "bool",
+            "value": false
+          },
+          "material": {
+            "available": true,
+            "choices": [
+              {
+                "available": true,
+                "id": "oak",
+                "nameKey": "material.choices.oak"
+              },
+              {
+                "available": true,
+                "id": "steel",
+                "nameKey": "material.choices.steel"
+              }
+            ],
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "material.description",
+            "errorDerived": false,
+            "id": "material",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "material.name",
+            "section": "material_group",
+            "source": "input",
+            "status": "known",
+            "tainted": false,
+            "type": "choice",
+            "value": "steel"
+          },
+          "premiumArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "premiumArticle.description",
+            "errorDerived": false,
+            "id": "premiumArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "premiumArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-OAK"
+          },
+          "pricePerCm": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "pricePerCm.description",
+            "errorDerived": false,
+            "id": "pricePerCm",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "pricePerCm.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "float",
+            "value": 1.5
+          },
+          "width": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "width.description",
+            "errorDerived": false,
+            "id": "width",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": 160,
+            "min": 60,
+            "multiple": false,
+            "nameKey": "width.name",
+            "section": "dimensions",
+            "source": "none",
+            "status": "unset",
+            "tainted": false,
+            "type": "int",
+            "value": null
+          }
+        },
+        "warnings": []
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "set",
+    "value": {
+      "data": {
+        "acceptedChanges": [],
+        "completion": {
+          "blockers": [
+            {
+              "kind": "open_mandatory",
+              "ref": "width"
+            },
+            {
+              "kind": "position",
+              "ref": "position:desk",
+              "status": "incomplete"
+            },
+            {
+              "kind": "position",
+              "ref": "position:oak_surcharge",
+              "status": "incomplete"
+            }
+          ],
+          "canFinish": false
+        },
+        "conflicts": [],
+        "data": null,
+        "dataChanges": [],
+        "errors": [],
+        "flags": {
+          "engineChanged": false,
+          "modelChanged": false,
+          "textsChanged": false
+        },
+        "model": "desk",
+        "modelVersion": "1.0",
+        "sections": [
+          {
+            "children": [],
+            "descriptionKey": "dimensions.description",
+            "id": "dimensions",
+            "nameKey": "dimensions.name",
+            "parent": null,
+            "variables": [
+              "width",
+              "depth",
+              "area"
+            ]
+          },
+          {
+            "children": [],
+            "descriptionKey": "material_group.description",
+            "id": "material_group",
+            "nameKey": "material_group.name",
+            "parent": null,
+            "variables": [
+              "material"
+            ]
+          }
+        ],
+        "sessionId": "golden-session",
+        "status": "unfinished",
+        "targets": {
+          "area": {
+            "active": "area_calc",
+            "rules": [
+              "area_calc"
+            ],
+            "status": "undecided"
+          },
+          "isPremium": {
+            "active": "premium_flag",
+            "rules": [
+              "premium_flag"
+            ],
+            "status": "ok"
+          },
+          "width.max": {
+            "active": null,
+            "rules": [
+              "max_steel"
+            ],
+            "status": "ok"
+          }
+        },
+        "variables": {
+          "area": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "area.description",
+            "errorDerived": false,
+            "id": "area",
+            "kind": "output",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "area.name",
+            "section": "dimensions",
+            "source": "rule",
+            "status": "unknown",
+            "tainted": false,
+            "type": "float",
+            "value": null
+          },
+          "depth": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "depth.description",
+            "errorDerived": false,
+            "id": "depth",
+            "kind": "parameter",
+            "mandatory": false,
+            "max": 100,
+            "min": 40,
+            "multiple": false,
+            "nameKey": "depth.name",
+            "section": "dimensions",
+            "source": "default",
+            "status": "known",
+            "tainted": false,
+            "type": "int",
+            "value": 60
+          },
+          "deskArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "deskArticle.description",
+            "errorDerived": false,
+            "id": "deskArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "deskArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-100"
+          },
+          "isPremium": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "isPremium.description",
+            "errorDerived": false,
+            "id": "isPremium",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "isPremium.name",
+            "section": null,
+            "source": "rule",
+            "status": "known",
+            "tainted": false,
+            "type": "bool",
+            "value": true
+          },
+          "material": {
+            "available": true,
+            "choices": [
+              {
+                "available": true,
+                "id": "oak",
+                "nameKey": "material.choices.oak"
+              },
+              {
+                "available": true,
+                "id": "steel",
+                "nameKey": "material.choices.steel"
+              }
+            ],
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "material.description",
+            "errorDerived": false,
+            "id": "material",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "material.name",
+            "section": "material_group",
+            "source": "input",
+            "status": "known",
+            "tainted": false,
+            "type": "choice",
+            "value": "oak"
+          },
+          "premiumArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "premiumArticle.description",
+            "errorDerived": false,
+            "id": "premiumArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "premiumArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-OAK"
+          },
+          "pricePerCm": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "pricePerCm.description",
+            "errorDerived": false,
+            "id": "pricePerCm",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "pricePerCm.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "float",
+            "value": 1.5
+          },
+          "width": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "width.description",
+            "errorDerived": false,
+            "id": "width",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": 200,
+            "min": 60,
+            "multiple": false,
+            "nameKey": "width.name",
+            "section": "dimensions",
+            "source": "none",
+            "status": "unset",
+            "tainted": false,
+            "type": "int",
+            "value": null
+          }
+        },
+        "warnings": []
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "set",
+    "value": {
+      "data": {
+        "acceptedChanges": [],
+        "completion": {
+          "blockers": [],
+          "canFinish": true
+        },
+        "conflicts": [],
+        "data": null,
+        "dataChanges": [],
+        "errors": [],
+        "flags": {
+          "engineChanged": false,
+          "modelChanged": false,
+          "textsChanged": false
+        },
+        "model": "desk",
+        "modelVersion": "1.0",
+        "sections": [
+          {
+            "children": [],
+            "descriptionKey": "dimensions.description",
+            "id": "dimensions",
+            "nameKey": "dimensions.name",
+            "parent": null,
+            "variables": [
+              "width",
+              "depth",
+              "area"
+            ]
+          },
+          {
+            "children": [],
+            "descriptionKey": "material_group.description",
+            "id": "material_group",
+            "nameKey": "material_group.name",
+            "parent": null,
+            "variables": [
+              "material"
+            ]
+          }
+        ],
+        "sessionId": "golden-session",
+        "status": "unfinished",
+        "targets": {
+          "area": {
+            "active": "area_calc",
+            "rules": [
+              "area_calc"
+            ],
+            "status": "ok"
+          },
+          "isPremium": {
+            "active": "premium_flag",
+            "rules": [
+              "premium_flag"
+            ],
+            "status": "ok"
+          },
+          "width.max": {
+            "active": null,
+            "rules": [
+              "max_steel"
+            ],
+            "status": "ok"
+          }
+        },
+        "variables": {
+          "area": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "area.description",
+            "errorDerived": false,
+            "id": "area",
+            "kind": "output",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "area.name",
+            "section": "dimensions",
+            "source": "rule",
+            "status": "known",
+            "tainted": false,
+            "type": "float",
+            "value": 0.72
+          },
+          "depth": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "depth.description",
+            "errorDerived": false,
+            "id": "depth",
+            "kind": "parameter",
+            "mandatory": false,
+            "max": 100,
+            "min": 40,
+            "multiple": false,
+            "nameKey": "depth.name",
+            "section": "dimensions",
+            "source": "default",
+            "status": "known",
+            "tainted": false,
+            "type": "int",
+            "value": 60
+          },
+          "deskArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "deskArticle.description",
+            "errorDerived": false,
+            "id": "deskArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "deskArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-100"
+          },
+          "isPremium": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "isPremium.description",
+            "errorDerived": false,
+            "id": "isPremium",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "isPremium.name",
+            "section": null,
+            "source": "rule",
+            "status": "known",
+            "tainted": false,
+            "type": "bool",
+            "value": true
+          },
+          "material": {
+            "available": true,
+            "choices": [
+              {
+                "available": true,
+                "id": "oak",
+                "nameKey": "material.choices.oak"
+              },
+              {
+                "available": true,
+                "id": "steel",
+                "nameKey": "material.choices.steel"
+              }
+            ],
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "material.description",
+            "errorDerived": false,
+            "id": "material",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "material.name",
+            "section": "material_group",
+            "source": "input",
+            "status": "known",
+            "tainted": false,
+            "type": "choice",
+            "value": "oak"
+          },
+          "premiumArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "premiumArticle.description",
+            "errorDerived": false,
+            "id": "premiumArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "premiumArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-OAK"
+          },
+          "pricePerCm": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "pricePerCm.description",
+            "errorDerived": false,
+            "id": "pricePerCm",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "pricePerCm.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "float",
+            "value": 1.5
+          },
+          "width": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "width.description",
+            "errorDerived": false,
+            "id": "width",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": 200,
+            "min": 60,
+            "multiple": false,
+            "nameKey": "width.name",
+            "section": "dimensions",
+            "source": "input",
+            "status": "known",
+            "tainted": false,
+            "type": "int",
+            "value": 120
+          }
+        },
+        "warnings": []
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "lines",
+    "value": {
+      "data": {
+        "conflicts": [],
+        "currency": "EUR",
+        "errors": [],
+        "items": [
+          {
+            "article": "DSK-100",
+            "data": {},
+            "descriptionKey": "desk.description",
+            "errorDerived": false,
+            "id": "desk",
+            "nameKey": "desk.name",
+            "origin": [
+              "width"
+            ],
+            "quantity": 1,
+            "status": "ok",
+            "tainted": false,
+            "total": 180,
+            "unitPrice": 180
+          },
+          {
+            "article": "DSK-OAK",
+            "data": {
+              "taxClass": "standard"
+            },
+            "descriptionKey": "oak_surcharge.description",
+            "errorDerived": false,
+            "id": "oak_surcharge",
+            "nameKey": "oak_surcharge.name",
+            "origin": [
+              "material",
+              "width"
+            ],
+            "quantity": 1,
+            "status": "ok",
+            "tainted": false,
+            "total": 36,
+            "unitPrice": 36
+          }
+        ],
+        "status": "provisional",
+        "total": 216
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "finish",
+    "value": {
+      "data": {
+        "finished": true,
+        "result": {
+          "conflicts": [],
+          "currency": "EUR",
+          "errors": [],
+          "items": [
+            {
+              "article": "DSK-100",
+              "data": {},
+              "descriptionKey": "desk.description",
+              "errorDerived": false,
+              "id": "desk",
+              "nameKey": "desk.name",
+              "origin": [
+                "width"
+              ],
+              "quantity": 1,
+              "status": "ok",
+              "tainted": false,
+              "total": 180,
+              "unitPrice": 180
+            },
+            {
+              "article": "DSK-OAK",
+              "data": {
+                "taxClass": "standard"
+              },
+              "descriptionKey": "oak_surcharge.description",
+              "errorDerived": false,
+              "id": "oak_surcharge",
+              "nameKey": "oak_surcharge.name",
+              "origin": [
+                "material",
+                "width"
+              ],
+              "quantity": 1,
+              "status": "ok",
+              "tainted": false,
+              "total": 36,
+              "unitPrice": 36
+            }
+          ],
+          "status": "final",
+          "total": 216
+        },
+        "state": {
+          "acceptedChanges": [],
+          "completion": {
+            "blockers": [],
+            "canFinish": true
+          },
+          "conflicts": [],
+          "data": null,
+          "dataChanges": [],
+          "errors": [],
+          "flags": {
+            "engineChanged": false,
+            "modelChanged": false,
+            "textsChanged": false
+          },
+          "model": "desk",
+          "modelVersion": "1.0",
+          "sections": [
+            {
+              "children": [],
+              "descriptionKey": "dimensions.description",
+              "id": "dimensions",
+              "nameKey": "dimensions.name",
+              "parent": null,
+              "variables": [
+                "width",
+                "depth",
+                "area"
+              ]
+            },
+            {
+              "children": [],
+              "descriptionKey": "material_group.description",
+              "id": "material_group",
+              "nameKey": "material_group.name",
+              "parent": null,
+              "variables": [
+                "material"
+              ]
+            }
+          ],
+          "sessionId": "golden-session",
+          "status": "finished",
+          "targets": {
+            "area": {
+              "active": "area_calc",
+              "rules": [
+                "area_calc"
+              ],
+              "status": "ok"
+            },
+            "isPremium": {
+              "active": "premium_flag",
+              "rules": [
+                "premium_flag"
+              ],
+              "status": "ok"
+            },
+            "width.max": {
+              "active": null,
+              "rules": [
+                "max_steel"
+              ],
+              "status": "ok"
+            }
+          },
+          "variables": {
+            "area": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "area.description",
+              "errorDerived": false,
+              "id": "area",
+              "kind": "output",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "area.name",
+              "section": "dimensions",
+              "source": "rule",
+              "status": "known",
+              "tainted": false,
+              "type": "float",
+              "value": 0.72
+            },
+            "depth": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "depth.description",
+              "errorDerived": false,
+              "id": "depth",
+              "kind": "parameter",
+              "mandatory": false,
+              "max": 100,
+              "min": 40,
+              "multiple": false,
+              "nameKey": "depth.name",
+              "section": "dimensions",
+              "source": "default",
+              "status": "known",
+              "tainted": false,
+              "type": "int",
+              "value": 60
+            },
+            "deskArticle": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "deskArticle.description",
+              "errorDerived": false,
+              "id": "deskArticle",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "deskArticle.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "string",
+              "value": "DSK-100"
+            },
+            "isPremium": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "isPremium.description",
+              "errorDerived": false,
+              "id": "isPremium",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "isPremium.name",
+              "section": null,
+              "source": "rule",
+              "status": "known",
+              "tainted": false,
+              "type": "bool",
+              "value": true
+            },
+            "material": {
+              "available": true,
+              "choices": [
+                {
+                  "available": true,
+                  "id": "oak",
+                  "nameKey": "material.choices.oak"
+                },
+                {
+                  "available": true,
+                  "id": "steel",
+                  "nameKey": "material.choices.steel"
+                }
+              ],
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "material.description",
+              "errorDerived": false,
+              "id": "material",
+              "kind": "parameter",
+              "mandatory": true,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "material.name",
+              "section": "material_group",
+              "source": "input",
+              "status": "known",
+              "tainted": false,
+              "type": "choice",
+              "value": "oak"
+            },
+            "premiumArticle": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "premiumArticle.description",
+              "errorDerived": false,
+              "id": "premiumArticle",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "premiumArticle.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "string",
+              "value": "DSK-OAK"
+            },
+            "pricePerCm": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "pricePerCm.description",
+              "errorDerived": false,
+              "id": "pricePerCm",
+              "kind": "internal",
+              "mandatory": false,
+              "max": null,
+              "min": null,
+              "multiple": false,
+              "nameKey": "pricePerCm.name",
+              "section": null,
+              "source": "constant",
+              "status": "known",
+              "tainted": false,
+              "type": "float",
+              "value": 1.5
+            },
+            "width": {
+              "available": true,
+              "choices": {
+                "$undefined": true
+              },
+              "choicesFrom": {
+                "$undefined": true
+              },
+              "descriptionKey": "width.description",
+              "errorDerived": false,
+              "id": "width",
+              "kind": "parameter",
+              "mandatory": true,
+              "max": 200,
+              "min": 60,
+              "multiple": false,
+              "nameKey": "width.name",
+              "section": "dimensions",
+              "source": "input",
+              "status": "known",
+              "tainted": false,
+              "type": "int",
+              "value": 120
+            }
+          },
+          "warnings": []
+        }
+      },
+      "notices": []
+    }
+  },
+  {
+    "ok": true,
+    "op": "state",
+    "value": {
+      "data": {
+        "acceptedChanges": [],
+        "completion": {
+          "blockers": [],
+          "canFinish": true
+        },
+        "conflicts": [],
+        "data": null,
+        "dataChanges": [],
+        "errors": [],
+        "flags": {
+          "engineChanged": false,
+          "modelChanged": false,
+          "textsChanged": false
+        },
+        "model": "desk",
+        "modelVersion": "1.0",
+        "sections": [
+          {
+            "children": [],
+            "descriptionKey": "dimensions.description",
+            "id": "dimensions",
+            "nameKey": "dimensions.name",
+            "parent": null,
+            "variables": [
+              "width",
+              "depth",
+              "area"
+            ]
+          },
+          {
+            "children": [],
+            "descriptionKey": "material_group.description",
+            "id": "material_group",
+            "nameKey": "material_group.name",
+            "parent": null,
+            "variables": [
+              "material"
+            ]
+          }
+        ],
+        "sessionId": "golden-session",
+        "status": "finished",
+        "targets": {
+          "area": {
+            "active": "area_calc",
+            "rules": [
+              "area_calc"
+            ],
+            "status": "ok"
+          },
+          "isPremium": {
+            "active": "premium_flag",
+            "rules": [
+              "premium_flag"
+            ],
+            "status": "ok"
+          },
+          "width.max": {
+            "active": null,
+            "rules": [
+              "max_steel"
+            ],
+            "status": "ok"
+          }
+        },
+        "variables": {
+          "area": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "area.description",
+            "errorDerived": false,
+            "id": "area",
+            "kind": "output",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "area.name",
+            "section": "dimensions",
+            "source": "rule",
+            "status": "known",
+            "tainted": false,
+            "type": "float",
+            "value": 0.72
+          },
+          "depth": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "depth.description",
+            "errorDerived": false,
+            "id": "depth",
+            "kind": "parameter",
+            "mandatory": false,
+            "max": 100,
+            "min": 40,
+            "multiple": false,
+            "nameKey": "depth.name",
+            "section": "dimensions",
+            "source": "default",
+            "status": "known",
+            "tainted": false,
+            "type": "int",
+            "value": 60
+          },
+          "deskArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "deskArticle.description",
+            "errorDerived": false,
+            "id": "deskArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "deskArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-100"
+          },
+          "isPremium": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "isPremium.description",
+            "errorDerived": false,
+            "id": "isPremium",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "isPremium.name",
+            "section": null,
+            "source": "rule",
+            "status": "known",
+            "tainted": false,
+            "type": "bool",
+            "value": true
+          },
+          "material": {
+            "available": true,
+            "choices": [
+              {
+                "available": true,
+                "id": "oak",
+                "nameKey": "material.choices.oak"
+              },
+              {
+                "available": true,
+                "id": "steel",
+                "nameKey": "material.choices.steel"
+              }
+            ],
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "material.description",
+            "errorDerived": false,
+            "id": "material",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "material.name",
+            "section": "material_group",
+            "source": "input",
+            "status": "known",
+            "tainted": false,
+            "type": "choice",
+            "value": "oak"
+          },
+          "premiumArticle": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "premiumArticle.description",
+            "errorDerived": false,
+            "id": "premiumArticle",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "premiumArticle.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "string",
+            "value": "DSK-OAK"
+          },
+          "pricePerCm": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "pricePerCm.description",
+            "errorDerived": false,
+            "id": "pricePerCm",
+            "kind": "internal",
+            "mandatory": false,
+            "max": null,
+            "min": null,
+            "multiple": false,
+            "nameKey": "pricePerCm.name",
+            "section": null,
+            "source": "constant",
+            "status": "known",
+            "tainted": false,
+            "type": "float",
+            "value": 1.5
+          },
+          "width": {
+            "available": true,
+            "choices": {
+              "$undefined": true
+            },
+            "choicesFrom": {
+              "$undefined": true
+            },
+            "descriptionKey": "width.description",
+            "errorDerived": false,
+            "id": "width",
+            "kind": "parameter",
+            "mandatory": true,
+            "max": 200,
+            "min": 60,
+            "multiple": false,
+            "nameKey": "width.name",
+            "section": "dimensions",
+            "source": "input",
+            "status": "known",
+            "tainted": false,
+            "type": "int",
+            "value": 120
+          }
+        },
+        "warnings": []
+      },
+      "notices": []
+    }
+  },
+  {
+    "error": {
+      "code": "session_finished",
+      "details": {
+        "operation": "set",
+        "sessionId": "golden-session"
+      },
+      "message": "Session is finished"
+    },
+    "ok": false,
+    "op": "set"
+  }
+]

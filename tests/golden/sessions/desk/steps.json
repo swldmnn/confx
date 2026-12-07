@@ -1,0 +1,15 @@
+[
+  { "op": "start" },
+  { "op": "next" },
+  { "op": "finish" },
+  { "op": "set", "args": { "id": "material", "value": "steel" } },
+  { "op": "set", "args": { "id": "width", "value": 180 } },
+  { "op": "finish" },
+  { "op": "reset", "args": { "id": "width" } },
+  { "op": "set", "args": { "id": "material", "value": "oak" } },
+  { "op": "set", "args": { "id": "width", "value": 120 } },
+  { "op": "lines" },
+  { "op": "finish" },
+  { "op": "state" },
+  { "op": "set", "args": { "id": "width", "value": 121 } }
+]

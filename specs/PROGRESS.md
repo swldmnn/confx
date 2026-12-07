@@ -59,6 +59,7 @@ Verified desk result:
 - Conditional item outcomes and checked minor-unit price, line and total exports
 - Flushed JSON session writes via unique temporary-file rename
 - Injectable session store, model source, clock and session ID
+- Desk session golden covers refusal, conflict, reset, successful pricing and finished-session locking
 - Start, set, reset, state, next, lines and finish session APIs
 - Constant internal start overrides and empty multiple-choice reset; evaluate mutations before saving
 - Invalid input details distinguish type, non-finite, unsafe and duplicate values and remain JSON-safe
@@ -78,7 +79,7 @@ Verified desk result:
 - Add the model validator's full semantic/cross-field checks
 - Complete remaining session audit and compatibility edge cases
 - Complete CLI argument and exit-code edge cases
-- Add M1 golden cases and verify all mandatory non-table requirements end to end
+- Expand M1 golden cases and verify mandatory non-table requirements end to end
 
 Tables, localization and full session derivation/diffs are outside M1.
 

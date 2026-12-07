@@ -3,7 +3,7 @@ import { join, relative, sep } from "node:path";
 import { describe, expect, test } from "vitest";
 
 // Golden-file harness (specs/CORE_SPEC.md 8). Generic over suites: the core suite registers pure-core
-// operations; the session suite (WP 8–9) will register session commands with an injected clock,
+// operations; the session suite registers session commands with an injected clock,
 // id generator, isolated store and model source via its own `createContext`.
 
 export const UPDATE_GOLDEN = process.env.UPDATE_GOLDEN === "1";
@@ -106,7 +106,7 @@ export function parseSteps(text: string, caseName: string): Step[] {
   });
 }
 
-export function runCase<Ctx>(suite: Suite<Ctx>, name: string): StepOutcome[] {
+export async function runCase<Ctx>(suite: Suite<Ctx>, name: string): Promise<StepOutcome[]> {
   const caseDir = join(suite.dir, name);
   const stepsPath = join(caseDir, "steps.json");
   if (!existsSync(stepsPath)) throw new Error(`${name}: missing steps.json`);
@@ -114,15 +114,17 @@ export function runCase<Ctx>(suite: Suite<Ctx>, name: string): StepOutcome[] {
   const fixture = readFixture(caseDir);
   const info: CaseInfo<Ctx> = { name, fixture, context: suite.createContext(name, fixture) };
 
-  return steps.map((step): StepOutcome => {
+  const outcomes: StepOutcome[] = [];
+  for (const step of steps) {
     const operation = suite.operations[step.op];
     if (!operation) throw new Error(`${name}: unknown operation "${step.op}"`);
     try {
-      return { op: step.op, ok: true, value: operation(step.args ?? {}, info) };
+      outcomes.push({ op: step.op, ok: true, value: await operation(step.args ?? {}, info) });
     } catch (error) {
-      return { op: step.op, ok: false, error: suite.serializeError(error) };
+      outcomes.push({ op: step.op, ok: false, error: suite.serializeError(error) });
     }
-  });
+  }
+  return outcomes;
 }
 
 /** Registers one vitest test per case folder. */
@@ -131,8 +133,8 @@ export function defineGoldenSuite<Ctx>(title: string, suite: Suite<Ctx>): void {
   describe(title, () => {
     if (cases.length === 0) test.skip("no cases", () => {});
     for (const name of cases) {
-      test(name, () => {
-        const actual = toGolden(runCase(suite, name));
+      test(name, async () => {
+        const actual = toGolden(await runCase(suite, name));
         const expectedPath = join(suite.dir, name, "expected.json");
         if (UPDATE_GOLDEN) {
           writeFileSync(expectedPath, actual);
