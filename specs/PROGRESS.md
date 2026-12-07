@@ -44,6 +44,7 @@ Verified desk result:
 - Rule and item expression result types, presence-map references and section-cycle validation
 - CEL environment, strict helpers and typed table support
 - Target graph, rule selection, effective values and sections
+- State exposes declared rule targets and question-ordered mandatory blockers
 - Non-boolean rule guards produce evaluation errors; selected expression errors retain rule provenance
 - Float precision rounds calculated values without altering inputs or defaults
 - Parameter availability, bounds, pattern and choice conflicts; default rejection for static choices and bounds

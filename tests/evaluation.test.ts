@@ -374,6 +374,30 @@ rules:
     expect(nextOpenParameter(model, result)?.id).toBe("width");
   });
 
+  test("orders mandatory blockers like next and emits only declared rule targets", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+sections:
+  - {id: group, order: 1}
+variables:
+  - {id: inside, kind: parameter, type: int, mandatory: true, section: group}
+  - {id: last, kind: parameter, type: int, mandatory: true}
+  - {id: first, kind: parameter, type: choice, mandatory: true, order: 1, choices: [{id: red}]}
+rules:
+  - {target: last.max, expr: '10'}
+`);
+    const result = evaluate(model, {});
+    expect(nextOpenParameter(model, result)?.id).toBe("first");
+    expect(result.state.completion.blockers).toEqual([
+      { kind: "open_mandatory", ref: "first" },
+      { kind: "open_mandatory", ref: "last" },
+      { kind: "open_mandatory", ref: "inside" },
+    ]);
+    expect(Object.keys(result.state.targets)).toEqual(["last.max"]);
+    expect(result.state.variables.first?.choices?.[0]?.nameKey).toBe("first.choices.red");
+  });
+
   test("builds a provisional desk result and a final result", () => {
     const model = loadModel(desk + `
 pricing: {currency: EUR, pricePrecision: 2}

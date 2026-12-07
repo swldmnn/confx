@@ -159,11 +159,11 @@
         "blockers": [
           {
             "kind": "open_mandatory",
-            "ref": "material"
+            "ref": "width"
           },
           {
             "kind": "open_mandatory",
-            "ref": "width"
+            "ref": "material"
           },
           {
             "kind": "position",
@@ -212,51 +212,6 @@
           ],
           "status": "undecided"
         },
-        "area.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "area.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "area.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "depth.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "depth.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "depth.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "deskArticle.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "deskArticle.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "deskArticle.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
         "isPremium": {
           "active": "premium_flag",
           "rules": [
@@ -264,92 +219,12 @@
           ],
           "status": "undecided"
         },
-        "isPremium.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "isPremium.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "isPremium.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "material.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "material.choices.oak.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "material.choices.steel.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "material.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "material.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "premiumArticle.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "premiumArticle.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "premiumArticle.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "pricePerCm.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "pricePerCm.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "pricePerCm.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "width.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
         "width.max": {
           "active": null,
           "rules": [
             "max_steel"
           ],
           "status": "undecided"
-        },
-        "width.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
         }
       },
       "variables": {
@@ -455,12 +330,12 @@
             {
               "available": true,
               "id": "oak",
-              "nameKey": null
+              "nameKey": "material.choices.oak"
             },
             {
               "available": true,
               "id": "steel",
-              "nameKey": null
+              "nameKey": "material.choices.steel"
             }
           ],
           "choicesFrom": {
@@ -615,51 +490,6 @@
           ],
           "status": "ok"
         },
-        "area.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "area.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "area.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "depth.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "depth.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "depth.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "deskArticle.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "deskArticle.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "deskArticle.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
         "isPremium": {
           "active": "premium_flag",
           "rules": [
@@ -667,91 +497,11 @@
           ],
           "status": "ok"
         },
-        "isPremium.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "isPremium.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "isPremium.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "material.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "material.choices.oak.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "material.choices.steel.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "material.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "material.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "premiumArticle.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "premiumArticle.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "premiumArticle.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "pricePerCm.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "pricePerCm.max": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "pricePerCm.min": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
-        "width.available": {
-          "active": null,
-          "rules": [],
-          "status": "ok"
-        },
         "width.max": {
           "active": "max_steel",
           "rules": [
             "max_steel"
           ],
-          "status": "ok"
-        },
-        "width.min": {
-          "active": null,
-          "rules": [],
           "status": "ok"
         }
       },
@@ -858,12 +608,12 @@
             {
               "available": true,
               "id": "oak",
-              "nameKey": null
+              "nameKey": "material.choices.oak"
             },
             {
               "available": true,
               "id": "steel",
-              "nameKey": null
+              "nameKey": "material.choices.steel"
             }
           ],
           "choicesFrom": {

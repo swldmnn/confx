@@ -184,12 +184,7 @@ function sectionSiblingSort(sections: Model["sections"]): (a: NonNullable<NonNul
   };
 }
 
-export function nextOpenParameter(
-  model: Model,
-  evaluation: Evaluation,
-  options: { includeOptional?: boolean } = {},
-): VariableState | null {
-  const includeOptional = options.includeOptional ?? false;
+function questionOrder(model: Model): string[] {
   const orderedIds: string[] = [];
   const appendVariables = (sectionId: string | null): void => {
     const siblings = model.variables.filter((variable) => (variable.section ?? null) === sectionId);
@@ -224,8 +219,16 @@ export function nextOpenParameter(
   };
 
   appendVariables(null);
+  return orderedIds;
+}
 
-  for (const id of orderedIds) {
+export function nextOpenParameter(
+  model: Model,
+  evaluation: Evaluation,
+  options: { includeOptional?: boolean } = {},
+): VariableState | null {
+  const includeOptional = options.includeOptional ?? false;
+  for (const id of questionOrder(model)) {
     const state = evaluation.state.variables[id];
     const variable = model.variables.find((candidate) => candidate.id === id);
     if (!variable || variable.kind !== "parameter") continue;
@@ -354,7 +357,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       max: null,
       choices: variable.choices?.map((choice) => ({
         id: choice.id,
-        nameKey: choice.nameKey ?? null,
+        nameKey: choice.nameKey ?? `${variable.id}.choices.${choice.id}`,
         available: true,
       })),
       choicesFrom: variable.choicesFrom?.table,
@@ -388,6 +391,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   };
 
   const setTarget = (target: string, rules: Rule[], status: "ok" | "undecided" | "error", active: string | null): void => {
+    if (rules.length === 0) return;
     targets[target] = {
       rules: rules.map((rule) => ruleIdentity(rule)),
       active,
@@ -1061,11 +1065,12 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   }
 
   const blockers: Blocker[] = [];
-  for (const variable of model.variables) {
-    if (variable.kind !== "parameter" || !variable.mandatory) continue;
-    if (!variables[variable.id]!.available) continue;
-    if (variables[variable.id]!.status === "unset" || variables[variable.id]!.status === "unknown") {
-      blockers.push({ kind: "open_mandatory", ref: variable.id });
+  for (const id of questionOrder(model)) {
+    const variable = model.variables.find((candidate) => candidate.id === id);
+    if (!variable || variable.kind !== "parameter" || !variable.mandatory) continue;
+    if (!variables[id]!.available) continue;
+    if (variables[id]!.status === "unset" || variables[id]!.status === "unknown") {
+      blockers.push({ kind: "open_mandatory", ref: id });
     }
   }
   for (const [conflictIndex, conflict] of conflicts.entries()) {
