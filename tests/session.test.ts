@@ -131,6 +131,33 @@ variables:
     expect(await readFile(path, "utf8")).toBe(acceptedFile);
   });
 
+  test("reports incompatible inputs in variable-id order without changing the session", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: z, kind: parameter, type: int}
+  - {id: a, kind: parameter, type: int}
+`);
+    const id = (await startSession(modelPath, { storeDir, initialValues: { z: 1, a: 2 } })).data.sessionId;
+    const path = join(storeDir, "sessions", `${id}.json`);
+    const original = await readFile(path, "utf8");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "2"
+variables:
+  - {id: z, kind: parameter, type: string}
+`);
+    await expect(getState(id, { storeDir, force: true })).rejects.toMatchObject({
+      code: "incompatible_inputs",
+      details: { inputs: [{ variable: "a", reason: "unknown_variable" }, { variable: "z", reason: "type_changed" }] },
+    });
+    expect(await readFile(path, "utf8")).toBe(original);
+  });
+
   test("observes text changes once and serves finished sessions without the model file", async () => {
     const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
     temporaryDirs.push(storeDir);

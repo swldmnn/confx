@@ -357,7 +357,10 @@ async function loadCurrentModel(session: StoredSession, options: StoreOptions): 
       }
       if (reason) incompatible.push({ variable: id, reason });
     }
-    if (incompatible.length) throw new ConfxError("incompatible_inputs", "Stored inputs are incompatible with the model", { inputs: incompatible });
+    if (incompatible.length) {
+      incompatible.sort((a, b) => a.variable < b.variable ? -1 : a.variable > b.variable ? 1 : 0);
+      throw new ConfxError("incompatible_inputs", "Stored inputs are incompatible with the model", { inputs: incompatible });
+    }
   }
   if (logicChanged && !options.force) throw new ConfxError("model_changed", "Model changed; force is required", { stored, current });
   if (majorChanged && !options.force) throw new ConfxError("engine_changed", "Engine major version changed; force is required", { stored, current });

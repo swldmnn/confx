@@ -65,6 +65,7 @@ Verified desk result:
 - Invalid input details distinguish type, non-finite, unsafe and duplicate values and remain JSON-safe
 - Session start rejects model errors detected by the current validator
 - Unfinished sessions reload models, check input compatibility and accept model/engine changes with `force`
+- Incompatible input diagnostics are sorted by variable id without changing the session
 - Text and engine-version observations are persisted once; finished reads use snapshots
 - Finish stores a self-contained model, inputs, metadata, state and result snapshot
 - Explicit model source switches are checked and audited
