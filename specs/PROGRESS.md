@@ -64,6 +64,7 @@ Verified desk result:
 - Failed value causes propagate through unknowns to item outcomes without duplicate diagnostics
 - Calculated values and item data reject invalid types and unsafe integers
 - Conditional item outcomes and checked minor-unit price, line and total exports
+- Unresolved or failed item guards prevent partial-result aggregate arithmetic
 - Flushed JSON session writes via unique temporary-file rename
 - Session files use the specified store directory layout, with legacy session reads retained
 - JSON-store session IDs cannot escape the configured directory

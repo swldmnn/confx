@@ -894,6 +894,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       const guard = expressionEnv.evaluate(item.when, context());
       if (guard.status === "success" && guard.value === false) continue;
       if (guard.status === "unknown") {
+        totalMinorUnits = null;
         positions.push({
           id: item.id,
           status: missingCauses(guard).length > 0 ? "error" : "undetermined",
@@ -911,6 +912,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
         continue;
       }
       if (guard.status === "error" || (guard.status === "success" && typeof guard.value !== "boolean")) {
+        totalMinorUnits = null;
         const message = guard.status === "error"
           ? guard.error.message
           : "Item guard must evaluate to bool";

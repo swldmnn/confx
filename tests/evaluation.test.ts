@@ -523,6 +523,27 @@ items:
     expect(result.state.completion.canFinish).toBe(false);
   });
 
+  test("does not report aggregate errors for unresolved item guards", () => {
+    const model = (guard: string) => loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: enabled, kind: parameter, type: bool}
+pricing: {currency: EUR, pricePrecision: 2}
+items:
+  - {id: large, article: '"large"', price: '90071992547409.9'}
+  - {id: cent, article: '"cent"', price: '0.01'}
+  - {id: credit, when: '${guard}', article: '"credit"', price: '-0.01'}
+`);
+    const unresolved = evaluate(model("enabled"), {});
+    expect(unresolved.positions[2]?.status).toBe("undetermined");
+    expect(unresolved.state.errors).toEqual([]);
+    expect(buildResult(model("enabled"), unresolved, "provisional").total).toBeNull();
+    const failed = evaluate(model("1 / 0 > 0"), {});
+    expect(failed.positions[2]?.status).toBe("error");
+    expect(failed.state.errors).toEqual([expect.objectContaining({ target: "position:credit", field: "when" })]);
+  });
+
   test("checks the final aggregate after exact cancellation", () => {
     const model = loadModel(`
 schemaVersion: 1
