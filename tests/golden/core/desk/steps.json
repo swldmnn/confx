@@ -3,5 +3,8 @@
   { "op": "fixtureFiles" },
   { "op": "loadModel" },
   { "op": "validateModel" },
-  { "op": "hashModel" }
+  { "op": "hashModel" },
+  { "op": "evaluate", "args": { "inputs": {} } },
+  { "op": "evaluate", "args": { "inputs": { "material": "steel", "width": 180 } } },
+  { "op": "nextOpenParameter", "args": { "inputs": {} } }
 ]

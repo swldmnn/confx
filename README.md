@@ -4,7 +4,7 @@ confX is a generic, embeddable evaluation engine for **configurable products** (
 
 All product logic lives in a declarative YAML **model**: parameters the user chooses, rules that compute values and constraints, and items that become order lines. The engine has no domain knowledge. Whenever a parameter changes, it re-evaluates the whole model and returns a consistent state: values, constraints, conflicts, errors, the next open question, and a priced list of order lines.
 
-> **Status: early implementation.** The specification is complete ([`specs/MISSION.md`](specs/MISSION.md)). Project setup (WP 0), model loading and hashing (WP 1), and the CEL expression environment (WP 2) are implemented. The CEL library gate and table spike are verified (see [`specs/cel-verification.md`](specs/cel-verification.md)). The evaluator, session layer and CLI are **not implemented yet**. API and CLI sections below describe the specified design, not working code.
+> **Status: early implementation.** The specification is complete ([`specs/MISSION.md`](specs/MISSION.md)). Project setup (WP 0), model loading and hashing (WP 1), the CEL expression environment (WP 2), and variable-stage evaluation (WP 3) are implemented. The CEL library gate and table spike are verified (see [`specs/cel-verification.md`](specs/cel-verification.md)). Constraint completion, items/results, session layer and CLI are **not implemented yet**. API and CLI sections below describe the specified design, not working code.
 
 ## Contents
 
@@ -191,6 +191,7 @@ specs/
 src/
   core/                   Pure core (confx/core)
     contracts/            Zod schemas for all public outputs: state, result, audit, sessions
+    evaluation.ts         Dependency graph, variable-stage evaluation and next-open-parameter
     errors.ts             ConfxError with typed codes and details
     expression.ts         CEL environment, unknown handling, numeric helpers and typed tables
     model.ts              Model schemas, loader and model/text hashes
@@ -234,7 +235,7 @@ From [`specs/MISSION.md` §9](specs/MISSION.md):
 | 0 | Project setup, contracts, golden harness | ✅ done |
 | 1 | Model schema and loader, `hashModel` | ✅ done |
 | 2 | Expression engine (CEL environment, unknown, numeric helpers) | ✅ done |
-| 3 | Dependency graph, variable evaluation, sections, next-open-parameter | |
+| 3 | Dependency graph, variable evaluation, sections, next-open-parameter | ✅ done |
 | 4 | Constraints, conflicts, taint, errors | |
 | 5 | Localization | |
 | 6 | Items, result, authoritative completion | |
