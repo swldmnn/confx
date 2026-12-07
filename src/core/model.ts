@@ -4,7 +4,7 @@ import { isAlias, isMap, isScalar, parseDocument, visit, type Document, type Nod
 import { z } from "zod";
 import { ConfxError } from "./errors.js";
 import { compileDependencyGraph, expressionReferences } from "./evaluation.js";
-import { celTypeForVariable, createExpressionEnvironment, roundHalfAwayFromZero } from "./expression.js";
+import { INT_MAX, celTypeForVariable, createExpressionEnvironment, roundHalfAwayFromZero } from "./expression.js";
 import type { ValidationDiagnostic } from "./contracts/audit.js";
 
 export const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/);
@@ -266,6 +266,16 @@ function stringLiterals(ast: unknown, found: Set<string>): void {
   const node = ast as { op?: string; args?: unknown };
   if (node.op === "value" && typeof node.args === "string") found.add(node.args);
   else stringLiterals(node.args, found);
+}
+
+function hasOutOfRangeIntegerLiteral(ast: unknown, negated = false): boolean {
+  if (ast === null || typeof ast !== "object") return false;
+  if (Array.isArray(ast)) return ast.some((entry) => hasOutOfRangeIntegerLiteral(entry));
+  const node = ast as { op?: string; args?: unknown };
+  if (node.op === "value" && typeof node.args === "bigint") {
+    return node.args > INT_MAX + (negated ? 1n : 0n) || node.args < -INT_MAX - 1n;
+  }
+  return hasOutOfRangeIntegerLiteral(node.args, node.op === "-_");
 }
 
 function restrictedYaml(text: string, source: "model" | "translation" = "model", locale: string | null = null): { value: unknown; document: Document } {
@@ -604,6 +614,10 @@ export function validateModel(model: Model | string, translations: LoadOptions =
         diagnostics.push(diagnostic("expression_type", `Expected ${expected.join(" or ")}, got ${result.type}`, path));
       }
       const ast = environment.environment.parse(expression).ast;
+      if (hasOutOfRangeIntegerLiteral(ast)) {
+        expressionsValid = false;
+        diagnostics.push(diagnostic("invalid_expression", "Integer literal is outside the signed 64-bit range", path));
+      }
       for (const id of expressionReferences(loaded, expression)) referencedVariables.add(id);
       if (textKey) stringLiterals(ast, textKeyLiterals);
       const accesses = presenceAccesses(ast);

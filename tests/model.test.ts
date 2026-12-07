@@ -248,6 +248,23 @@ free.other: Free
     }));
   });
 
+  test("rejects integer literals outside the signed 64-bit range", () => {
+    const model = (expression: string) => `
+schemaVersion: 1
+modelVersion: "1"
+variables: [{id: outputValue, kind: output, type: int}]
+rules: [{target: outputValue, expr: '${expression}'}]
+`;
+    for (const expression of ["9223372036854775808", "-9223372036854775809", "1 - 9223372036854775808"]) {
+      expect(validateModel(model(expression))).toContainEqual(expect.objectContaining({
+        code: "invalid_expression", path: ["rules", 0, "expr"],
+      }));
+    }
+    for (const expression of ["9223372036854775807", "-9223372036854775808"]) {
+      expect(validateModel(model(expression))).not.toContainEqual(expect.objectContaining({ code: "invalid_expression" }));
+    }
+  });
+
   test("hash ignores table source and text paths", () => {
     const a = `
 schemaVersion: 1

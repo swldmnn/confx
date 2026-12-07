@@ -44,6 +44,7 @@ Verified desk result:
 - Rule and item expression result types, presence-map references and section-cycle validation
 - Rule IDs count both explicit and generated rules consistently
 - Static choice literals, integer bounds and constant-internal precision checks
+- Signed 64-bit CEL integer literals are validated, including the minimum-value exception
 - Guarded assignment, unreachable internal default and unused-internal warnings
 - Translation YAML errors identify the locale; validation diagnostics are deterministically ordered
 - Empty YAML nodes and non-integer schema versions produce typed validation diagnostics
