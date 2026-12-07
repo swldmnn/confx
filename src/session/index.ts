@@ -148,8 +148,19 @@ export async function startSession(
       if ((loaded.model.rules ?? []).some((rule) => rule.target === id)) {
         throw new ConfxError("invalid_argument", "Calculated internals cannot be initial inputs", { argument: id, reason: "calculated_internal" });
       }
+      if (variable.type === "choice") {
+        const selected = Array.isArray(value) ? value : [value];
+        if (selected.length === 0 || selected.some((choice) => !variable.choices?.some((entry) => entry.id === choice))) {
+          throw new ConfxError("wrong_value", "Invalid constant internal choice", {
+            variable: id, value, receivedType: Array.isArray(value) ? "array" : typeof value,
+            reason: selected.length === 0 ? "empty_choice_list" : "invalid_choice",
+          });
+        }
+      }
     }
-    inputs[id] = value;
+    if (!(variable.kind === "parameter" && variable.type === "choice" && variable.multiple && Array.isArray(value) && value.length === 0)) {
+      inputs[id] = value;
+    }
   }
 
   const sessionId = randomUUID();
@@ -165,9 +176,10 @@ export async function startSession(
     snapshotResult: null,
   };
   const storeDir = defaultStoreDir(options);
+  const state = sessionState(session, evaluateSession(session));
   await writeSession(storeDir, session);
   return {
-    data: { sessionId, state: sessionState(session, evaluateSession(session)) },
+    data: { sessionId, state },
     notices: [],
   };
 }
@@ -246,9 +258,11 @@ export async function setParameter(
   if (!variable) throw new ConfxError("unknown_variable", `Unknown variable: ${id}`, { variable: id });
   if (variable.kind !== "parameter") throw new ConfxError("invalid_argument", "Only parameters can be set", { argument: id, reason: "not_parameter" });
   validateInputFor(variable, value);
-  session.inputs[id] = value;
+  if (variable.type === "choice" && variable.multiple && Array.isArray(value) && value.length === 0) delete session.inputs[id];
+  else session.inputs[id] = value;
+  const state = sessionState(session, evaluateSession(session));
   await writeSession(defaultStoreDir(options), session);
-  return { data: sessionState(session, evaluateSession(session)), notices: [] };
+  return { data: state, notices: [] };
 }
 
 export async function resetParameter(
@@ -262,8 +276,9 @@ export async function resetParameter(
     throw new ConfxError("unknown_variable", `Unknown variable: ${id}`, { variable: id });
   }
   delete session.inputs[id];
+  const state = sessionState(session, evaluateSession(session));
   await writeSession(defaultStoreDir(options), session);
-  return { data: sessionState(session, evaluateSession(session)), notices: [] };
+  return { data: state, notices: [] };
 }
 
 export async function getState(sessionId: string, options: ReadOptions = {}): Promise<SessionResponse<SessionState>> {
@@ -304,8 +319,8 @@ export async function finishSession(
 ): Promise<SessionResponse<{ finished: true; state: SessionState; result: Result } | { finished: false; state: SessionState; blockers: Blocker[] }>> {
   const session = await readSession(sessionId, options);
   if (session.status === "finished") throw new ConfxError("session_finished", "Session is finished", { sessionId, operation: "finish" });
-  const state = evaluateSession(session);
   const evaluation = evaluate(session.model, session.inputs);
+  const state = evaluation.state;
   if (!state.completion.canFinish) {
     const responseState = sessionState(session, state);
     return { data: { finished: false, state: responseState, blockers: state.completion.blockers }, notices: [] };

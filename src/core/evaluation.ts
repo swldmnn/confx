@@ -536,17 +536,19 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       }
 
       if (variable.kind === "internal" && (model.rules ?? []).every((rule) => rule.target !== variable.id)) {
-        if (variable.default === undefined) {
+        const overridden = Object.prototype.hasOwnProperty.call(inputs, variable.id);
+        const value = overridden ? inputs[variable.id] : variable.default;
+        if (value === undefined) {
           effectiveValues.delete(variable.id);
           variables[variable.id]!.value = null;
           variables[variable.id]!.status = "unknown";
           variables[variable.id]!.source = "none";
         } else {
-          const constant = celInput(variable, variable.default);
+          const constant = celInput(variable, value);
           effectiveValues.set(variable.id, constant);
           variables[variable.id]!.value = publicValue(variable, constant);
           variables[variable.id]!.status = "known";
-          variables[variable.id]!.source = "constant";
+          variables[variable.id]!.source = overridden ? "input" : "constant";
         }
         continue;
       }

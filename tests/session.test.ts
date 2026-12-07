@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -38,6 +38,50 @@ describe("minimal session API", () => {
     expect(finished.data.finished).toBe(true);
     await expect(setParameter(sessionId, "width", 121, { storeDir })).rejects.toMatchObject({ code: "session_finished" });
 
-    await resetParameter(sessionId, "width", { storeDir }).catch((error) => error);
+    await expect(resetParameter(sessionId, "width", { storeDir })).rejects.toMatchObject({ code: "session_finished" });
+  });
+
+  test("applies constant internal overrides and treats an empty parameter selection as reset", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: rate, kind: internal, type: float, default: 1.0}
+  - {id: features, kind: parameter, type: choice, multiple: true, default: [a], choices: [{id: a}, {id: b}]}
+  - {id: selected, kind: internal, type: choice, default: a, choices: [{id: a}, {id: b}]}
+  - {id: total, kind: output, type: float}
+rules:
+  - {target: total, expr: 'rate * 2.0'}
+`);
+    const started = await startSession(modelPath, { storeDir, initialValues: { rate: 1.25, features: [], selected: "b" } });
+    const id = started.data.sessionId;
+    expect(started.data.state.variables.rate).toMatchObject({ value: 1.25, source: "input" });
+    expect(started.data.state.variables.selected).toMatchObject({ value: "b", source: "input" });
+    expect(started.data.state.variables.total?.value).toBe(2.5);
+    expect(started.data.state.variables.features).toMatchObject({ value: ["a"], source: "default" });
+    await setParameter(id, "features", ["b"], { storeDir });
+    expect((await setParameter(id, "features", [], { storeDir })).data.variables.features)
+      .toMatchObject({ value: ["a"], source: "default" });
+    expect((await getState(id, { storeDir })).data.variables.rate?.value).toBe(1.25);
+    await expect(startSession(modelPath, { storeDir, initialValues: { selected: "missing" } }))
+      .rejects.toMatchObject({ code: "wrong_value", details: { reason: "invalid_choice" } });
+  });
+
+  test("does not save a reset when evaluation fails", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: text, kind: parameter, type: string, default: x, format: "("}
+`);
+    const started = await startSession(modelPath, { storeDir, initialValues: { text: "kept" } });
+    await expect(resetParameter(started.data.sessionId, "text", { storeDir })).rejects.toThrow();
+    expect((await getState(started.data.sessionId, { storeDir })).data.variables.text?.value).toBe("kept");
   });
 });

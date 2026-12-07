@@ -47,6 +47,7 @@ Verified desk result:
 - Conditional item outcomes and desk result totals
 - Atomic JSON session storage
 - Start, set, reset, state, next, lines and finish session APIs
+- Constant internal start overrides and empty multiple-choice reset; evaluate mutations before saving
 - Validate, start, set, reset, state, next, lines and finish CLI commands
 
 ## Remaining before full M1
