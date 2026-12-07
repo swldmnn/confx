@@ -133,6 +133,18 @@ rules:
     expect(diagnostics.map((entry) => entry.code)).toEqual(expect.arrayContaining(["section_cycle", "dependency_cycle"]));
   });
 
+  test("accepts polymorphic empty lists for calculated multiple choices", () => {
+    const diagnostics = validateModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: colors, kind: output, type: choice, multiple: true, choices: [{id: red}]}
+rules:
+  - {target: colors, expr: '[]'}
+`);
+    expect(diagnostics.filter((entry) => entry.severity === "error")).toEqual([]);
+  });
+
   test("validates choice literals, integer bounds, and constant precision", () => {
     const diagnostics = validateModel(`
 schemaVersion: 1

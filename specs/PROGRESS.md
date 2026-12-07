@@ -42,6 +42,7 @@ Verified desk result:
 - Static default type, constraint and choice-membership validation
 - Rule target, reachability, CEL guard and dependency-cycle validation
 - Rule and item expression result types, presence-map references and section-cycle validation
+- Calculated multiple-choice rules accept CEL's polymorphic empty-list type
 - Rule IDs count both explicit and generated rules consistently
 - Static choice literals, integer bounds and constant-internal precision checks
 - Signed 64-bit CEL integer literals are validated, including the minimum-value exception

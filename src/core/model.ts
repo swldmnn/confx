@@ -651,7 +651,9 @@ export function validateModel(model: Model | string, translations: LoadOptions =
         const expression = rule[field];
         if (expression === undefined) continue;
         const expected = field === "when" || attribute === "available" || attribute === "choices"
-          ? ["bool"] : target ? [celTypeForVariable(target)] : undefined;
+          ? ["bool"] : target
+            ? target.type === "choice" && target.multiple ? ["list<string>", "list<T>"] : [celTypeForVariable(target)]
+            : undefined;
         checkExpression(expression, ["rules", index, field], expected);
       }
     }
