@@ -94,6 +94,7 @@ export function compileDependencyGraph(model: Model): DependencyGraph {
   };
 
   for (const variable of model.variables) {
+    if (variable.kind !== "parameter") continue;
     addEdge(variable.id, `${variable.id}.available`);
     if (variable.default !== undefined) {
       addEdge(variable.id, `${variable.id}.min`);

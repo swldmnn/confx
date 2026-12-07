@@ -27,6 +27,9 @@ describe("WP3 variable evaluation", () => {
     const graph = compileDependencyGraph(model);
     expect(graph.topologicalOrder).toContain("width.max");
     expect(graph.topologicalOrder.indexOf("material")).toBeLessThan(graph.topologicalOrder.indexOf("width.max"));
+    expect(graph.edges.get("depth")).toEqual(expect.arrayContaining(["depth.available", "depth.min", "depth.max"]));
+    expect(graph.edges.get("pricePerCm")).toBeUndefined();
+    expect(graph.edges.get("area")).not.toContain("area.available");
 
     const result = evaluate(model, {});
     expect(result.state.variables.depth?.value).toBe(60);
