@@ -173,6 +173,10 @@ const RESERVED_IDS = new Set([
 ]);
 
 const TEXT_KEY_SYMBOL = Symbol("confx.translationContents");
+const CORE_YAML_TAGS = new Set([
+  "tag:yaml.org,2002:str", "tag:yaml.org,2002:int", "tag:yaml.org,2002:float",
+  "tag:yaml.org,2002:bool", "tag:yaml.org,2002:null", "tag:yaml.org,2002:map", "tag:yaml.org,2002:seq",
+]);
 
 export function getTranslationContents(model: Model): Record<string, string> {
   return (model as Model & { [TEXT_KEY_SYMBOL]?: Record<string, string> })[TEXT_KEY_SYMBOL] ?? {};
@@ -300,7 +304,7 @@ function restrictedYaml(text: string, source: "model" | "translation" = "model",
     if (current.anchor) {
       issues.push("YAML anchors are not allowed");
     }
-    if (current.tag) {
+    if (current.tag && !CORE_YAML_TAGS.has(current.tag)) {
       issues.push("Custom YAML tags are not allowed");
     }
     if (isMap(current)) {

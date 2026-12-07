@@ -49,6 +49,7 @@ Verified desk result:
 - Translation YAML errors identify the locale; validation diagnostics are deterministically ordered
 - Empty YAML nodes and non-integer schema versions produce typed validation diagnostics
 - YAML integer safety checks distinguish integer scalars from finite large floats
+- YAML core tags preserve scalar types while custom tags remain invalid
 - Declared translation content and required/unused translation ids are validated per locale
 - CEL environment, strict helpers and typed table support
 - Target graph, rule selection, effective values and sections

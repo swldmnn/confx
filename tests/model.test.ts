@@ -265,6 +265,19 @@ rules: [{target: outputValue, expr: '${expression}'}]
     }
   });
 
+  test("allows core YAML tags while rejecting custom tags", () => {
+    const model = loadModel(`
+schemaVersion: !!int 1
+modelVersion: !!str 123
+variables: !!seq
+  - !!map {id: label, kind: parameter, type: string, default: !!str 42}
+`);
+    expect(model.modelVersion).toBe("123");
+    expect(model.variables[0]?.default).toBe("42");
+    expect(() => loadModel(minimal.replace('"1.0"', '!custom "1.0"')))
+      .toThrow(expect.objectContaining({ code: "model_invalid" }));
+  });
+
   test("distinguishes unsafe YAML integer scalars from finite large floats", () => {
     const model = (value: string) => `
 schemaVersion: 1
