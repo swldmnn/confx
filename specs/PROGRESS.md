@@ -60,6 +60,7 @@ Verified desk result:
 - Flushed JSON session writes via unique temporary-file rename
 - Start, set, reset, state, next, lines and finish session APIs
 - Constant internal start overrides and empty multiple-choice reset; evaluate mutations before saving
+- Invalid input details distinguish type, non-finite, unsafe and duplicate values and remain JSON-safe
 - Session start rejects model errors detected by the current validator
 - Unfinished sessions reload models, check input compatibility and accept model/engine changes with `force`
 - Text and engine-version observations are persisted once; finished reads use snapshots

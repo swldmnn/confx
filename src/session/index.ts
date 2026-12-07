@@ -31,6 +31,8 @@ import {
   type DerivedFrom,
   type ValidationData,
   type ValidationDiagnostic,
+  type JsonValue,
+  type WrongValueReason,
 } from "../core/index.js";
 
 type SessionSnapshot = {
@@ -389,65 +391,42 @@ export async function startSession(
   };
 }
 
-function validateInput(variable: { id?: string; kind: string; type: string; multiple?: boolean | undefined }, value: unknown): void {
-  const variableId = variable.id ?? "";
-  if (value === null) {
-    throw new ConfxError("wrong_value", "Null is not a valid input", {
-      variable: variableId, value: null, receivedType: "null", reason: "null",
-    });
-  }
-  if (variable.type === "int") {
-    if (typeof value !== "number" || !Number.isSafeInteger(value)) {
-      throw new ConfxError("wrong_value", "Integer input must be a safe integer", {
-        variable: variableId, value: value as Value, receivedType: typeof value, reason: "unsafe_integer",
+function validateInput(variable: Variable, value: unknown): void {
+  const reject = (reason: WrongValueReason, message: string): never => {
+    let encoded: JsonValue = null;
+    try {
+      const json = JSON.stringify(value, (_key, entry: unknown) => {
+        if (typeof entry === "undefined" || typeof entry === "function" || typeof entry === "symbol"
+          || typeof entry === "bigint" || (typeof entry === "number" && !Number.isFinite(entry))) {
+          throw new TypeError("Input is not JSON-representable");
+        }
+        return entry;
       });
+      if (json !== undefined) encoded = JSON.parse(json) as JsonValue;
+    } catch {
+      // Values that cannot be represented in JSON are encoded as null in diagnostics.
     }
-  }
-  if (variable.type === "float") {
-    if (typeof value !== "number" || !Number.isFinite(value)) {
-      throw new ConfxError("wrong_value", "Float input must be finite", {
-        variable: variableId, value: value as Value, receivedType: typeof value, reason: "non_finite",
-      });
-    }
-  }
-  if (variable.type === "string" && typeof value !== "string") {
-    throw new ConfxError("wrong_value", "String input has wrong type", {
-      variable: variableId, value: value as Value, receivedType: typeof value, reason: "wrong_type",
+    throw new ConfxError("wrong_value", message, {
+      variable: variable.id,
+      value: encoded,
+      receivedType: value === null ? "null" : Array.isArray(value) ? "array" : typeof value,
+      reason,
     });
-  }
-  if (variable.type === "bool" && typeof value !== "boolean") {
-    throw new ConfxError("wrong_value", "Boolean input has wrong type", {
-      variable: variableId, value: value as Value, receivedType: typeof value, reason: "wrong_type",
-    });
-  }
-  if (variable.type === "choice" && variable.multiple) {
-    if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string") || new Set(value as string[]).size !== (value as string[]).length) {
-      throw new ConfxError("wrong_value", "Multiple choice input must contain unique strings", {
-        variable: variableId, value: value as Value, receivedType: Array.isArray(value) ? "array" : typeof value, reason: "duplicate_choice",
-      });
-    }
-  }
-  if (variable.type === "choice" && !variable.multiple && typeof value !== "string") {
-    throw new ConfxError("wrong_value", "Choice input must be a string", {
-      variable: variableId, value: value as Value, receivedType: typeof value, reason: "wrong_type",
-    });
-  }
-}
-
-function validateInputFor(variable: { id: string; kind: string; type: string; multiple?: boolean | undefined }, value: unknown): void {
-  try {
-    validateInput(variable, value);
-  } catch (error) {
-    if (error instanceof ConfxError && error.code === "wrong_value") {
-      const details = error.details as { receivedType: string; reason: "null" | "invalid_choice" | "wrong_type" | "non_finite" | "unsafe_integer" | "duplicate_choice" | "empty_choice_list" };
-      throw new ConfxError("wrong_value", error.message, {
-        variable: variable.id,
-        value: value as Value,
-        receivedType: details.receivedType,
-        reason: details.reason,
-      });
-    }
-    throw error;
+  };
+  if (value === null) reject("null", "Null is not a valid input");
+  if (variable.type === "int" || variable.type === "float") {
+    if (typeof value !== "number") reject("wrong_type", "Numeric input has wrong type");
+    else if (!Number.isFinite(value)) reject("non_finite", "Numeric input must be finite");
+    else if (variable.type === "int" && !Number.isInteger(value)) reject("wrong_type", "Integer input must be an integer");
+    else if (variable.type === "int" && !Number.isSafeInteger(value)) reject("unsafe_integer", "Integer input must be safe");
+  } else if (variable.type === "bool") {
+    if (typeof value !== "boolean") reject("wrong_type", "Boolean input has wrong type");
+  } else if (variable.type === "choice" && variable.multiple) {
+    if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
+      reject("wrong_type", "Multiple choice input must be an array of strings");
+    } else if (new Set(value).size !== value.length) reject("duplicate_choice", "Multiple choice input must contain unique strings");
+  } else if (typeof value !== "string") {
+    reject("wrong_type", "String input has wrong type");
   }
 }
 
@@ -492,7 +471,7 @@ async function updateParameter(
   if (!variable) throw new ConfxError("unknown_variable", `Unknown variable: ${id}`, { variable: id });
   if (variable.kind !== "parameter") throw new ConfxError("invalid_argument", "Only parameters can be set", { argument: id, reason: "not_parameter" });
   const value = resolveValue(variable);
-  validateInputFor(variable, value);
+  validateInput(variable, value);
   if (variable.type === "choice" && variable.multiple && Array.isArray(value) && value.length === 0) {
     delete session.inputs[id];
     delete session.inputDefinitions[id];

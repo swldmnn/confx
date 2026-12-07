@@ -298,4 +298,31 @@ rules:
     await expect(startSession(modelPath, { storeDir }))
       .rejects.toMatchObject({ code: "storage_error", details: { operation: "save" } });
   });
+
+  test("reports wrong input shapes with JSON-safe details and preserves the session", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int}
+  - {id: colors, kind: parameter, type: choice, multiple: true, choices: [{id: red}]}
+`);
+    const id = (await startSession(modelPath, { storeDir })).data.sessionId;
+    const path = join(storeDir, "sessions", `${id}.json`);
+    const before = await readFile(path, "utf8");
+    await expect(setParameter(id, "width", "3", { storeDir }))
+      .rejects.toMatchObject({ code: "wrong_value", details: { reason: "wrong_type", value: "3" } });
+    await expect(setParameter(id, "width", Infinity, { storeDir }))
+      .rejects.toMatchObject({ code: "wrong_value", details: { reason: "non_finite", value: null } });
+    await expect(setParameter(id, "width", 2n, { storeDir }))
+      .rejects.toMatchObject({ code: "wrong_value", details: { reason: "wrong_type", value: null } });
+    await expect(setParameter(id, "colors", ["red", 1], { storeDir }))
+      .rejects.toMatchObject({ code: "wrong_value", details: { reason: "wrong_type" } });
+    await expect(setParameter(id, "colors", ["red", "red"], { storeDir }))
+      .rejects.toMatchObject({ code: "wrong_value", details: { reason: "duplicate_choice" } });
+    expect(await readFile(path, "utf8")).toBe(before);
+  });
 });
