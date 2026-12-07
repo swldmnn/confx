@@ -17,6 +17,30 @@ function cli(...args: string[]): { status: number | null; body: Record<string, u
 }
 
 describe("CLI", () => {
+  test("runs the desk configuration from validation through final order lines", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "confx-cli-"));
+    temporaryDirs.push(dir);
+    const model = join(process.cwd(), "tests/golden/core/desk/model.yaml");
+    expect(cli("validate", model)).toMatchObject({ status: 0, body: { data: { valid: true } } });
+    const id = (cli("start", model, "--store", dir).body.data as { sessionId: string }).sessionId;
+    const args = ["--session", id, "--store", dir];
+    expect(cli("finish", ...args)).toMatchObject({ status: 4, body: { data: { finished: false } } });
+    expect(cli("set", "material", "steel", ...args).status).toBe(0);
+    expect(cli("set", "width", "180", ...args)).toMatchObject({
+      status: 0, body: { data: { conflicts: [{ variable: "width", kind: "out_of_range" }] } },
+    });
+    expect(cli("reset", "width", ...args).status).toBe(0);
+    expect(cli("set", "material", "oak", ...args).status).toBe(0);
+    expect(cli("next", ...args)).toMatchObject({ status: 0, body: { data: { id: "width" } } });
+    expect(cli("set", "width", "120", ...args).status).toBe(0);
+    expect(cli("lines", ...args)).toMatchObject({
+      status: 0, body: { data: { status: "provisional", total: 216, items: [{ total: 180 }, { total: 36 }] } },
+    });
+    expect(cli("finish", ...args)).toMatchObject({ status: 0, body: { data: { finished: true, result: { status: "final", total: 216 } } } });
+    expect(cli("set", "width", "121", ...args)).toMatchObject({ status: 5, body: { error: { code: "session_finished" } } });
+    expect(cli("lines", ...args)).toMatchObject({ status: 0, body: { data: { status: "final", total: 216 } } });
+  });
+
   test("parses values by declared type and enforces finish and lock exit codes", async () => {
     const dir = await mkdtemp(join(tmpdir(), "confx-cli-"));
     temporaryDirs.push(dir);
