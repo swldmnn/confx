@@ -67,6 +67,7 @@ Verified desk result:
 - Injectable session store, model source, clock and session ID
 - Desk session golden covers refusal, conflict, reset, successful pricing and finished-session locking
 - Start, set, reset, state, next, lines and finish session APIs
+- Next-open queries support optional parameters, including from finished snapshots, via the API and CLI
 - Constant internal start overrides and empty multiple-choice reset; evaluate mutations before saving
 - Invalid input details distinguish type, non-finite, unsafe and duplicate values and remain JSON-safe
 - Session start rejects model errors detected by the current validator

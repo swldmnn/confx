@@ -60,6 +60,10 @@ async function run(): Promise<void> {
   const sessionOption = takeOption(args, "--session");
   args = sessionOption.args;
   const sessionId = sessionOption.value;
+  const includeOptional = args.includes("--include-optional");
+  if (args.filter((arg) => arg === "--include-optional").length > 1) usage("--include-optional may only be supplied once");
+  args = args.filter((arg) => arg !== "--include-optional");
+  if (includeOptional && command !== "next") usage("--include-optional is only valid for next");
 
   const localeOption = takeOption(args, "--locale");
   args = localeOption.args;
@@ -115,7 +119,7 @@ async function run(): Promise<void> {
   }
   if (command === "next") {
     if (args.length) usage("next takes no positional arguments");
-    writeSuccess(await getNextOpenParameter(sessionId, sessionOptions));
+    writeSuccess(await getNextOpenParameter(sessionId, { ...sessionOptions, includeOptional }));
     return;
   }
   if (command === "lines") {

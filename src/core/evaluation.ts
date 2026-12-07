@@ -223,7 +223,7 @@ function questionOrder(model: Model): string[] {
 
 export function nextOpenParameter(
   model: Model,
-  evaluation: Evaluation,
+  evaluation: Pick<Evaluation, "state">,
   options: { includeOptional?: boolean } = {},
 ): VariableState | null {
   const includeOptional = options.includeOptional ?? false;

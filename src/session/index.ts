@@ -620,8 +620,12 @@ export async function getNextOpenParameter(
   const session = await readSession(sessionId, options);
   if (session.status === "finished") {
     checkFinishedOptions(options);
-    if (!session.snapshot?.state && !session.snapshotState) throw new ConfxError("storage_error", "Finished session has no state snapshot", { sessionId, operation: "load" });
-    return { data: null, notices: [] };
+    const state = session.snapshot?.state ?? session.snapshotState;
+    if (!state) throw new ConfxError("storage_error", "Finished session has no state snapshot", { sessionId, operation: "load" });
+    const model = session.snapshot
+      ? loadModel(session.snapshot.model.model, session.snapshot.model.translations)
+      : session.model;
+    return { data: nextOpenParameter(model, { state }, options.includeOptional === undefined ? {} : { includeOptional: options.includeOptional }), notices: [] };
   }
   const observation = await loadCurrentModel(session, options);
   const evaluation = evaluate(session.model, session.inputs);

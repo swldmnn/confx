@@ -196,6 +196,23 @@ variables:
     await expect(getState(id, { storeDir, force: true })).rejects.toMatchObject({ code: "invalid_argument" });
   });
 
+  test("finds open optional parameters from a finished snapshot without the model file", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: optionalValue, kind: parameter, type: int}
+`);
+    const id = (await startSession(modelPath, { storeDir })).data.sessionId;
+    await finishSession(id, { storeDir });
+    await unlink(modelPath);
+    expect((await getNextOpenParameter(id, { storeDir })).data).toBeNull();
+    expect((await getNextOpenParameter(id, { storeDir, includeOptional: true })).data?.id).toBe("optionalValue");
+  });
+
   test("observes engine version changes once and requires force for a major change", async () => {
     const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
     temporaryDirs.push(storeDir);

@@ -33,6 +33,9 @@ variables:
     expect(started.status).toBe(0);
     const id = (started.body.data as { sessionId: string }).sessionId;
     const options = ["--session", id, "--store", dir];
+    expect(cli("next", "--include-optional", ...options)).toMatchObject({
+      status: 0, body: { data: { id: "label" } },
+    });
     expect(cli("finish", ...options).status).toBe(4);
     const label = cli("set", "label", "123", ...options);
     expect(label.status).toBe(0);
@@ -42,6 +45,9 @@ variables:
     expect((choice.body.data as { variables: { colors: { value: unknown } } }).variables.colors.value).toEqual(["red", "blue"]);
     expect(cli("set", "enabled", "maybe", ...options).status).toBe(1);
     expect(cli("finish", ...options).status).toBe(0);
+    expect(cli("next", "--include-optional", ...options)).toMatchObject({
+      status: 0, body: { data: null },
+    });
     expect(cli("set", "label", "x", ...options).status).toBe(5);
   });
 
