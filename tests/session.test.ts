@@ -163,6 +163,34 @@ variables:
     expect(await readFile(path, "utf8")).toBe(original);
   });
 
+  test("retains removed parameter choices as conflicts but rejects removed internal choices", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    const model = (version: string, choices: string) => `
+schemaVersion: 1
+modelVersion: "${version}"
+variables:
+  - {id: color, kind: parameter, type: choice, choices: [${choices}]}
+  - {id: finishCode, kind: internal, type: choice, default: red, choices: [${choices}]}
+`;
+    await writeFile(modelPath, model("1", "{id: red}, {id: blue}"));
+    const id = (await startSession(modelPath, {
+      storeDir, initialValues: { color: "blue", finishCode: "red" },
+    })).data.sessionId;
+    await writeFile(modelPath, model("2", "{id: red}"));
+    const state = (await getState(id, { storeDir, force: true })).data;
+    expect(state.variables.color?.value).toBe("blue");
+    expect(state.conflicts).toContainEqual(expect.objectContaining({ variable: "color", kind: "invalid_choice" }));
+    const path = join(storeDir, `${id}.json`);
+    const before = await readFile(path, "utf8");
+    await writeFile(modelPath, model("3", "{id: blue}").replace("default: red", "default: blue"));
+    await expect(getState(id, { storeDir, force: true })).rejects.toMatchObject({
+      code: "incompatible_inputs", details: { inputs: [{ variable: "finishCode", reason: "invalid_choice" }] },
+    });
+    expect(await readFile(path, "utf8")).toBe(before);
+  });
+
   test("observes text changes once and serves finished sessions without the model file", async () => {
     const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
     temporaryDirs.push(storeDir);

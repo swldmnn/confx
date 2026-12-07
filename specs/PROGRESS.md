@@ -76,11 +76,13 @@ Verified desk result:
 - Session start rejects model errors detected by the current validator
 - Unfinished sessions reload models, check input compatibility and accept model/engine changes with `force`
 - Incompatible input diagnostics are sorted by variable id without changing the session
+- Model-change acceptance preserves parameter choice conflicts and rejects invalid internal overrides
 - Text and engine-version observations are persisted once; finished reads use snapshots
 - Finish stores a self-contained model, inputs, metadata, state and result snapshot
 - Explicit model source switches are checked and audited
 - Validate, start, set, reset, state, next, lines and finish CLI commands
 - CLI parses typed values and tests validation, refusal, lock and usage exit codes
+- CLI tests cover one-time forced model acceptance and retained conflicts
 - CLI accepts option-like string values after the `--` terminator
 - Unsupported locale options are rejected instead of silently returning untranslated data
 - User-facing examples describe the available locale-free APIs and CLI commands

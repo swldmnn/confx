@@ -88,6 +88,28 @@ variables:
     }
   });
 
+  test("requires force once for compatible model changes and reports retained conflicts", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "confx-cli-"));
+    temporaryDirs.push(dir);
+    const model = join(dir, "model.yaml");
+    const yaml = (version: string, max: number) => `
+schemaVersion: 1
+modelVersion: "${version}"
+variables:
+  - {id: width, kind: parameter, type: int, max: ${max}}
+`;
+    await writeFile(model, yaml("1", 10));
+    const id = (cli("start", model, "--store", dir, "--initial-values", '{"width":8}').body.data as { sessionId: string }).sessionId;
+    const args = ["--session", id, "--store", dir];
+    await writeFile(model, yaml("2", 5));
+    expect(cli("state", ...args)).toMatchObject({ status: 3, body: { error: { code: "model_changed" } } });
+    expect(cli("state", ...args, "--force")).toMatchObject({
+      status: 0, body: { data: { flags: { modelChanged: true }, conflicts: [{ variable: "width", kind: "out_of_range" }] } },
+    });
+    expect(cli("state", ...args)).toMatchObject({ status: 0, body: { data: { flags: { modelChanged: true } } } });
+    expect(cli("finish", ...args)).toMatchObject({ status: 4, body: { data: { finished: false } } });
+  });
+
   test("returns diagnostics for invalid translations and source errors for missing translations", async () => {
     const dir = await mkdtemp(join(tmpdir(), "confx-cli-"));
     temporaryDirs.push(dir);
