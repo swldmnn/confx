@@ -45,6 +45,7 @@ Verified desk result:
 - Static choice literals, integer bounds and constant-internal precision checks
 - Guarded assignment, unreachable internal default and unused-internal warnings
 - Translation YAML errors identify the locale; validation diagnostics are deterministically ordered
+- Declared translation content and required/unused translation ids are validated per locale
 - CEL environment, strict helpers and typed table support
 - Target graph, rule selection, effective values and sections
 - State exposes declared rule targets and question-ordered mandatory blockers

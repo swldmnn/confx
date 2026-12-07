@@ -257,6 +257,17 @@ function choiceLiterals(ast: unknown, variables: Variable[]): Array<{ variable: 
   return found;
 }
 
+function stringLiterals(ast: unknown, found: Set<string>): void {
+  if (ast === null || typeof ast !== "object") return;
+  if (Array.isArray(ast)) {
+    for (const entry of ast) stringLiterals(entry, found);
+    return;
+  }
+  const node = ast as { op?: string; args?: unknown };
+  if (node.op === "value" && typeof node.args === "string") found.add(node.args);
+  else stringLiterals(node.args, found);
+}
+
 function restrictedYaml(text: string, source: "model" | "translation" = "model", locale: string | null = null): { value: unknown; document: Document } {
   const document = parseDocument(text, {
     uniqueKeys: true,
@@ -387,11 +398,6 @@ export function loadModel(yamlText: string, translations: LoadOptions = {}): Mod
     parsedTranslations[locale] = content;
     parseTranslations(content, locale);
   }
-  if (model.translations) {
-    for (const locale of Object.keys(model.translations)) {
-      if (!Object.prototype.hasOwnProperty.call(translations, locale)) continue;
-    }
-  }
   Object.defineProperty(model, TEXT_KEY_SYMBOL, {
     value: parsedTranslations,
     enumerable: false,
@@ -414,6 +420,7 @@ export function validateModel(model: Model | string, translations: LoadOptions =
   const rules = loaded.rules ?? [];
   const tables = loaded.tables ?? [];
   const items = loaded.items ?? [];
+  const textKeyLiterals = new Set<string>();
 
   const ids = new Set<string>();
   const addSharedId = (id: string, kind: string, path: Array<string | number>): void => {
@@ -585,7 +592,7 @@ export function validateModel(model: Model | string, translations: LoadOptions =
     const environment = createExpressionEnvironment(loaded);
     let expressionsValid = true;
     const referencedVariables = new Set<string>();
-    const checkExpression = (expression: string, path: Array<string | number>, expected?: string[]): void => {
+    const checkExpression = (expression: string, path: Array<string | number>, expected?: string[], textKey = false): void => {
       const result = environment.check(expression);
       if (!result.valid) {
         expressionsValid = false;
@@ -597,6 +604,7 @@ export function validateModel(model: Model | string, translations: LoadOptions =
       }
       const ast = environment.environment.parse(expression).ast;
       for (const id of expressionReferences(loaded, expression)) referencedVariables.add(id);
+      if (textKey) stringLiterals(ast, textKeyLiterals);
       const accesses = presenceAccesses(ast);
       for (const access of accesses) {
         if (access === null) diagnostics.push(diagnostic("invalid_expression", "Presence map access requires a literal key", path));
@@ -627,7 +635,8 @@ export function validateModel(model: Model | string, translations: LoadOptions =
       for (const [key, entry] of Object.entries(item.data ?? {})) {
         checkExpression(typeof entry === "string" ? entry : entry.textKey,
           ["items", index, "data", key, ...(typeof entry === "string" ? [] : ["textKey"])],
-          typeof entry === "string" ? ["int", "double", "string", "bool"] : ["string"]);
+          typeof entry === "string" ? ["int", "double", "string", "bool"] : ["string"],
+          typeof entry !== "string");
       }
     }
     if (expressionsValid) {
@@ -674,6 +683,47 @@ export function validateModel(model: Model | string, translations: LoadOptions =
   for (const [index, item] of items.entries()) {
     if (!item.article) diagnostics.push(diagnostic("invalid_field", "Item article is required", ["items", index, "article"]));
     if (!item.price) diagnostics.push(diagnostic("invalid_field", "Item price is required", ["items", index, "price"]));
+  }
+
+  const requiredTexts = new Set<string>();
+  const knownTexts = new Set<string>(textKeyLiterals);
+  const textPrefixes = new Set<string>();
+  for (const entity of [...variables, ...sections, ...items]) {
+    textPrefixes.add(entity.id);
+    const name = entity.nameKey ?? `${entity.id}.name`;
+    const description = entity.descriptionKey ?? `${entity.id}.description`;
+    knownTexts.add(name);
+    knownTexts.add(description);
+    knownTexts.add(`${entity.id}.name`);
+    knownTexts.add(`${entity.id}.description`);
+    if (!("kind" in entity) || entity.kind !== "internal") requiredTexts.add(name);
+  }
+  for (const variable of variables) {
+    for (const choice of variable.choices ?? []) {
+      const name = choice.nameKey ?? `${variable.id}.choices.${choice.id}`;
+      knownTexts.add(name);
+      knownTexts.add(`${variable.id}.choices.${choice.id}`);
+      if (variable.kind !== "internal") requiredTexts.add(name);
+    }
+  }
+  const contents = { ...getTranslationContents(loaded), ...translations };
+  for (const locale of Object.keys(loaded.translations ?? {})) {
+    const content = contents[locale];
+    if (content === undefined) {
+      diagnostics.push(diagnostic("translation_file", `Missing translation content for ${locale}`, [], "translation", locale));
+      continue;
+    }
+    const texts = parseTranslations(content, locale);
+    for (const key of requiredTexts) {
+      if (!Object.hasOwn(texts, key)) {
+        diagnostics.push({ ...diagnostic("missing_translation", `Missing translation: ${key}`, [key], "translation", locale), severity: "warning" });
+      }
+    }
+    for (const key of Object.keys(texts)) {
+      if (textPrefixes.has(key.split(".")[0] ?? "") && !knownTexts.has(key)) {
+        diagnostics.push({ ...diagnostic("unused_translation", `Unused translation: ${key}`, [key], "translation", locale), severity: "warning" });
+      }
+    }
   }
 
   return sortDiagnostics(diagnostics);

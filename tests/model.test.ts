@@ -196,6 +196,43 @@ items:
     }
   });
 
+  test("validates required and unused translations without flagging internal or free-form texts", () => {
+    const model = `
+schemaVersion: 1
+modelVersion: "1"
+defaultLocale: en
+translations: {en: en.yaml, de: de.yaml}
+sections:
+  - {id: group, nameKey: common.group}
+variables:
+  - {id: color, kind: parameter, type: choice, choices: [{id: red}, {id: blue, nameKey: common.blue}]}
+  - {id: helper, kind: internal, type: int, default: 1}
+pricing: {currency: EUR}
+items:
+  - {id: item, article: '"item"', price: '1.0', data: {label: {textKey: '"item.special"'}}}
+`;
+    const en = `
+common.group: Group
+common.blue: Blue
+color.name: Color
+color.choices.red: Red
+color.nmae: Typo
+item.name: Item
+item.special: Special
+free.other: Free
+`;
+    const diagnostics = validateModel(loadModel(model, { en }), { en });
+    expect(diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ severity: "warning", code: "unused_translation", locale: "en", path: ["color.nmae"] }),
+      expect.objectContaining({ severity: "error", code: "translation_file", locale: "de" }),
+    ]));
+    expect(diagnostics.filter((entry) => entry.code === "missing_translation" && entry.locale === "en")).toEqual([]);
+    expect(diagnostics.filter((entry) => entry.code === "unused_translation").map((entry) => entry.path)).toEqual([["color.nmae"]]);
+    const complete = validateModel(loadModel(model, { en, de: "color.name: Farbe\n" }));
+    expect(complete).toContainEqual(expect.objectContaining({ code: "missing_translation", locale: "de", path: ["common.group"] }));
+    expect(complete).not.toContainEqual(expect.objectContaining({ code: "missing_translation", path: ["helper.name"] }));
+  });
+
   test("hash ignores table source and text paths", () => {
     const a = `
 schemaVersion: 1
