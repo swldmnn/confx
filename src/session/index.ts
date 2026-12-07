@@ -122,12 +122,19 @@ function inputDefinition(variable: Variable): InputDefinition {
   return { kind: variable.kind, type: variable.type, multiple: variable.multiple ?? false };
 }
 
+function sessionFilename(sessionId: string): string {
+  if (!sessionId || /[/\\\0]/.test(sessionId)) {
+    throw new ConfxError("invalid_argument", "Invalid session id", { argument: "sessionId", reason: "invalid" });
+  }
+  return `${sessionId}.json`;
+}
+
 function sessionPath(storeDir: string, sessionId: string): string {
-  return resolve(storeDir, `${sessionId}.json`);
+  return resolve(storeDir, sessionFilename(sessionId));
 }
 
 function legacySessionPath(storeDir: string, sessionId: string): string {
-  return resolve(storeDir, "sessions", `${sessionId}.json`);
+  return resolve(storeDir, "sessions", sessionFilename(sessionId));
 }
 
 async function readSessionFile(storeDir: string, sessionId: string): Promise<string> {
@@ -185,9 +192,10 @@ export class JsonSessionStore implements SessionStore {
   }
 
   async delete(sessionId: string): Promise<void> {
+    const paths = [sessionPath(this.storeDir, sessionId), legacySessionPath(this.storeDir, sessionId)];
     let deleted = false;
     try {
-      for (const path of [sessionPath(this.storeDir, sessionId), legacySessionPath(this.storeDir, sessionId)]) {
+      for (const path of paths) {
         try {
           await unlink(path);
           deleted = true;

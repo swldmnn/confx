@@ -372,6 +372,18 @@ rules:
     await expect(readFile(currentPath)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
+  test("rejects session ids that escape the JSON store directory", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const store = new JsonSessionStore(storeDir);
+    for (const id of ["../other", "dir/file", "dir\\file", ""]) {
+      await expect(store.load(id)).rejects.toMatchObject({
+        code: "invalid_argument", details: { argument: "sessionId", reason: "invalid" },
+      });
+      await expect(store.delete(id)).rejects.toMatchObject({ code: "invalid_argument" });
+    }
+  });
+
   test("supports injected store, source, clock and session id", async () => {
     let stored: StoredSession | undefined;
     let saves = 0;
