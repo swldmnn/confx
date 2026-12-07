@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildResult, buildSectionTree, compileDependencyGraph, evaluate, loadModel, nextOpenParameter } from "../src/core/index.js";
+import { buildResult, buildSectionTree, compileDependencyGraph, evaluate, generatedRuleId, loadModel, nextOpenParameter } from "../src/core/index.js";
 
 const desk = `
 schemaVersion: 1
@@ -263,6 +263,22 @@ rules:
     expect(result.state.variables.pricePerCm?.value).toBe(1.5);
     expect(result.state.variables.pricePerCm?.source).toBe("constant");
     expect(result.state.variables.area?.value).toBe(0.72);
+  });
+
+  test("counts explicitly named rules when generating later rule ids", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: value, kind: output, type: int}
+rules:
+  - {id: named, target: value, when: 'false', expr: '1'}
+  - {target: value, expr: '2'}
+`);
+    const result = evaluate(model, {});
+    expect(result.state.targets.value).toEqual({ rules: ["named", "value#2"], active: "value#2", status: "ok" });
+    const counts = new Map<string, number>();
+    expect(model.rules?.map((rule) => generatedRuleId(rule, counts))).toEqual(["named", "value#2"]);
   });
 
   test("reports non-boolean guards and keeps selected expression error provenance", () => {

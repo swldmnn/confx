@@ -68,10 +68,9 @@ export function expressionReferences(model: Model, expression: string): string[]
 }
 
 export function generatedRuleId(rule: Rule, targetCounts: Map<string, number>): string {
-  if (rule.id) return rule.id;
   const count = (targetCounts.get(rule.target) ?? 0) + 1;
   targetCounts.set(rule.target, count);
-  return `${rule.target}#${count}`;
+  return rule.id ?? `${rule.target}#${count}`;
 }
 
 export function compileDependencyGraph(model: Model): DependencyGraph {
@@ -320,9 +319,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   for (const rule of model.rules ?? []) {
     if (!targetRules.has(rule.target)) targetRules.set(rule.target, []);
     targetRules.get(rule.target)?.push(rule);
-    const count = (targetCounts.get(rule.target) ?? 0) + 1;
-    targetCounts.set(rule.target, count);
-    ruleIds.set(rule, rule.id ?? `${rule.target}#${count}`);
+    ruleIds.set(rule, generatedRuleId(rule, targetCounts));
   }
   const ruleIdentity = (rule: Rule): string => ruleIds.get(rule) ?? rule.id ?? rule.target;
 
