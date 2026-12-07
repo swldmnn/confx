@@ -70,6 +70,24 @@ variables:
     });
   });
 
+  test("accepts option-like string values after the option terminator", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "confx-cli-"));
+    temporaryDirs.push(dir);
+    const model = join(dir, "model.yaml");
+    await writeFile(model, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: label, kind: parameter, type: string}
+`);
+    const id = (cli("start", model, "--store", dir).body.data as { sessionId: string }).sessionId;
+    for (const value of ["--force", "--store", "--include-optional", "--"]) {
+      expect(cli("set", "--session", id, "--store", dir, "--", "label", value)).toMatchObject({
+        status: 0, body: { data: { variables: { label: { value } } } },
+      });
+    }
+  });
+
   test("returns diagnostics for invalid translations and source errors for missing translations", async () => {
     const dir = await mkdtemp(join(tmpdir(), "confx-cli-"));
     temporaryDirs.push(dir);

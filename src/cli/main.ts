@@ -45,6 +45,9 @@ async function run(): Promise<void> {
   let args = [...argv];
   const command = args.shift();
   if (!command) usage("A command is required");
+  const separator = args.indexOf("--");
+  const literalArgs = separator < 0 ? [] : args.slice(separator + 1);
+  if (separator >= 0) args = args.slice(0, separator);
 
   const storeOption = takeOption(args, "--store");
   args = storeOption.args;
@@ -71,7 +74,7 @@ async function run(): Promise<void> {
 
   if (command === "start") {
     const initialOption = takeOption(args, "--initial-values");
-    args = initialOption.args;
+    args = [...initialOption.args, ...literalArgs];
     if (args.length !== 1 || args[0]?.startsWith("--")) usage("start requires a model path");
     const modelPath = args[0]!;
     if (force || modelOption.value !== null || sessionId !== null) usage("Invalid option for start");
@@ -87,6 +90,7 @@ async function run(): Promise<void> {
     return;
   }
 
+  args = [...args, ...literalArgs];
   if (command === "validate") {
     if (args.length !== 1 || args[0]?.startsWith("--")) usage("validate requires a model path");
     const modelPath = args[0]!;
