@@ -56,6 +56,12 @@ variables:
     expect(cli("start", model, "--store").status).toBe(1);
     expect(cli("state", "--session", "missing", "--store", dir).status).toBe(3);
     expect(cli("start", model, "--initial-values", "{").status).toBe(1);
+    expect(cli("set", "x", "1", "--session", "missing", "--locale", "de")).toMatchObject({
+      status: 1, body: { error: { code: "invalid_usage" } },
+    });
+    expect(cli("state", "--session", "missing", "--locale", "de")).toMatchObject({
+      status: 1, body: { error: { code: "invalid_usage" } },
+    });
   });
 
   test("returns diagnostics for invalid translations and source errors for missing translations", async () => {

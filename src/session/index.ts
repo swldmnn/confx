@@ -599,6 +599,7 @@ async function saveObservedChanges(session: StoredSession, options: StoreOptions
 }
 
 export async function getState(sessionId: string, options: ReadOptions = {}): Promise<SessionResponse<SessionState>> {
+  if (options.locale !== undefined) throw new ConfxError("invalid_argument", "Localization is not supported", { argument: "locale", reason: "unsupported" });
   const session = await readSession(sessionId, options);
   if (session.status === "finished") {
     checkFinishedOptions(options);
@@ -636,6 +637,7 @@ export async function getNextOpenParameter(
 }
 
 export async function getOrderLines(sessionId: string, options: ReadOptions = {}): Promise<SessionResponse<Result>> {
+  if (options.locale !== undefined) throw new ConfxError("invalid_argument", "Localization is not supported", { argument: "locale", reason: "unsupported" });
   const session = await readSession(sessionId, options);
   if (session.status === "finished") {
     checkFinishedOptions(options);

@@ -63,14 +63,14 @@ async function run(): Promise<void> {
 
   const localeOption = takeOption(args, "--locale");
   args = localeOption.args;
-  const locale = localeOption.value;
+  if (localeOption.value !== null) usage("--locale is not supported");
 
   if (command === "start") {
     const initialOption = takeOption(args, "--initial-values");
     args = initialOption.args;
     if (args.length !== 1 || args[0]?.startsWith("--")) usage("start requires a model path");
     const modelPath = args[0]!;
-    if (force || modelOption.value !== null || locale !== null || sessionId !== null) usage("Invalid option for start");
+    if (force || modelOption.value !== null || sessionId !== null) usage("Invalid option for start");
     let initialValues: Record<string, Value> | undefined;
     if (initialOption.value) {
       const parsed = JSON.parse(initialOption.value) as unknown;
@@ -86,7 +86,7 @@ async function run(): Promise<void> {
   if (command === "validate") {
     if (args.length !== 1 || args[0]?.startsWith("--")) usage("validate requires a model path");
     const modelPath = args[0]!;
-    if (force || modelOption.value !== null || locale !== null || sessionId !== null) usage("Invalid option for validate");
+    if (force || modelOption.value !== null || sessionId !== null) usage("Invalid option for validate");
     const response = await validateModelFile(modelPath);
     writeSuccess(response);
     if (!response.data.valid) process.exitCode = 2;
@@ -110,7 +110,7 @@ async function run(): Promise<void> {
   }
   if (command === "state") {
     if (args.length) usage("state takes no positional arguments");
-    writeSuccess(await getState(sessionId, { ...sessionOptions, ...(locale === null ? {} : { locale }) }));
+    writeSuccess(await getState(sessionId, sessionOptions));
     return;
   }
   if (command === "next") {
@@ -120,7 +120,7 @@ async function run(): Promise<void> {
   }
   if (command === "lines") {
     if (args.length) usage("lines takes no positional arguments");
-    writeSuccess(await getOrderLines(sessionId, { ...sessionOptions, ...(locale === null ? {} : { locale }) }));
+    writeSuccess(await getOrderLines(sessionId, sessionOptions));
     return;
   }
   if (command === "finish") {

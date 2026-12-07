@@ -32,6 +32,10 @@ describe("minimal session API", () => {
     const started = await startSession(modelPath, { storeDir });
     const sessionId = started.data.sessionId;
     expect(started.data.state.status).toBe("unfinished");
+    await expect(getState(sessionId, { storeDir, locale: "en" }))
+      .rejects.toMatchObject({ code: "invalid_argument", details: { argument: "locale", reason: "unsupported" } });
+    await expect(getOrderLines(sessionId, { storeDir, locale: "en" }))
+      .rejects.toMatchObject({ code: "invalid_argument", details: { argument: "locale", reason: "unsupported" } });
     expect((await getNextOpenParameter(sessionId, { storeDir })).data?.id).toBe("width");
 
     await setParameter(sessionId, "material", "oak", { storeDir });

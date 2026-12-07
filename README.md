@@ -132,7 +132,7 @@ const { data: { sessionId } } = await startSession("desk/model.yaml");
 await setParameter(sessionId, "material", "oak");
 const next = await getNextOpenParameter(sessionId);       // e.g. the "width" parameter
 await setParameter(sessionId, "width", 120);
-const lines = await getOrderLines(sessionId, { locale: "en" });
+const lines = await getOrderLines(sessionId);
 const finished = await finishSession(sessionId);          // { finished: true, state, result } or blockers
 ```
 
@@ -145,7 +145,7 @@ confx validate desk/model.yaml
 confx start desk/model.yaml --initial-values '{"width":120}'
 confx set   --session <id> material oak
 confx next  --session <id>
-confx lines --session <id> --locale de
+confx lines --session <id>
 confx finish --session <id>
 confx derive --session <id> --carry-defaults
 ```
@@ -153,6 +153,8 @@ confx derive --session <id> --carry-defaults
 Output is always JSON on stdout (`{data, notices}` or `{error}`). Exit codes: `0` success, `1` usage or value error, `2` invalid model or data, `3` not found or a version mismatch that needs `--force`, `4` finish refused, `5` session already finished. Sessions are stored in `--store`, `$CONFX_STORE`, or `./.confx/`.
 
 `set` parses values according to the parameter type. Pass multiple choices as a comma-separated list (for example `red,blue`); an empty value resets the selection.
+
+Session state and results are locale-free; locale options are not supported.
 
 ## Development
 
