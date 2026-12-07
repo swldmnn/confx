@@ -1,11 +1,18 @@
 import { fileURLToPath } from "node:url";
 import {
   ConfxError,
+  ErrorPayload,
+  FinishData,
+  NextData,
+  Result,
+  SessionState,
+  StartData,
   finishSession,
   getNextOpenParameter,
   getOrderLines,
   getState,
   resetParameter,
+  sessionResponse,
   setParameter,
   startSession,
   type ModelSource,
@@ -20,13 +27,13 @@ interface Context {
 
 const sessionId = "golden-session";
 const operations: Record<string, Operation<Context>> = {
-  start: (_args, { context }) => startSession("/golden/desk/model.yaml", context.options),
-  state: (_args, { context }) => getState(sessionId, context.options),
-  next: (_args, { context }) => getNextOpenParameter(sessionId, context.options),
-  set: (args, { context }) => setParameter(sessionId, String(args.id), args.value, context.options),
-  reset: (args, { context }) => resetParameter(sessionId, String(args.id), context.options),
-  lines: (_args, { context }) => getOrderLines(sessionId, context.options),
-  finish: (_args, { context }) => finishSession(sessionId, context.options),
+  start: async (_args, { context }) => sessionResponse(StartData).parse(await startSession("/golden/desk/model.yaml", context.options)),
+  state: async (_args, { context }) => sessionResponse(SessionState).parse(await getState(sessionId, context.options)),
+  next: async (_args, { context }) => sessionResponse(NextData).parse(await getNextOpenParameter(sessionId, context.options)),
+  set: async (args, { context }) => sessionResponse(SessionState).parse(await setParameter(sessionId, String(args.id), args.value, context.options)),
+  reset: async (args, { context }) => sessionResponse(SessionState).parse(await resetParameter(sessionId, String(args.id), context.options)),
+  lines: async (_args, { context }) => sessionResponse(Result).parse(await getOrderLines(sessionId, context.options)),
+  finish: async (_args, { context }) => sessionResponse(FinishData).parse(await finishSession(sessionId, context.options)),
 };
 
 defineGoldenSuite<Context>("golden: sessions", {
@@ -54,7 +61,7 @@ defineGoldenSuite<Context>("golden: sessions", {
   },
   operations,
   serializeError: (error) => {
-    if (error instanceof ConfxError) return error.toJSON();
+    if (error instanceof ConfxError) return ErrorPayload.parse(error.toJSON());
     throw error;
   },
 });

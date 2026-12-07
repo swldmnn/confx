@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { ConfxError, buildResult, engineVersion, evaluate, hashModel, loadModel, nextOpenParameter, validateModel } from "../../../src/core/index.js";
+import { ConfxError, ErrorPayload, Result, State, buildResult, engineVersion, evaluate, hashModel, loadModel, nextOpenParameter, validateModel } from "../../../src/core/index.js";
 import { defineGoldenSuite, type Operation } from "../harness.js";
 
 // Pure-core golden suite. Operations receive fixture contents as strings only: no filesystem,
@@ -34,7 +34,7 @@ const operations: Record<string, Operation<CoreContext>> = {
       [path.includes("/de.") ? "de" : "en", content],
     )),
   ),
-  evaluate: (args, { fixture }) => evaluate(
+  evaluate: (args, { fixture }) => State.parse(evaluate(
     loadModel(
       fixture["model.yaml"] ?? "",
       Object.fromEntries(Object.entries(fixture).filter(([path]) => path.startsWith("i18n/")).map(([path, content]) =>
@@ -42,7 +42,7 @@ const operations: Record<string, Operation<CoreContext>> = {
       )),
     ),
     (args.inputs as Record<string, unknown>) ?? {},
-  ).state,
+  ).state),
   buildResult: (args, { fixture }) => {
     const model = loadModel(
       fixture["model.yaml"] ?? "",
@@ -50,7 +50,7 @@ const operations: Record<string, Operation<CoreContext>> = {
         [path.includes("/de.") ? "de" : "en", content],
       )),
     );
-    return buildResult(model, evaluate(model, (args.inputs as Record<string, unknown>) ?? {}), "provisional");
+    return Result.parse(buildResult(model, evaluate(model, (args.inputs as Record<string, unknown>) ?? {}), "provisional"));
   },
   nextOpenParameter: (args, { fixture }) => {
     const model = loadModel(
@@ -69,7 +69,7 @@ defineGoldenSuite<CoreContext>("golden: core", {
   createContext: () => ({ vars: new Map() }),
   operations,
   serializeError: (error) => {
-    if (error instanceof ConfxError) return error.toJSON();
+    if (error instanceof ConfxError) return ErrorPayload.parse(error.toJSON());
     throw error;
   },
 });

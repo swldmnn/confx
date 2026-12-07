@@ -78,6 +78,7 @@ Verified desk result:
 - Desk session golden covers refusal, conflict, reset, successful pricing and finished-session locking
 - Executable CLI desk test covers validation, refusal, conflict, reset, final pricing and locking
 - Core constraints golden exercises defaults, conflicts, failed dependencies, short-circuiting and item results
+- Core and session golden outputs are checked against the public runtime schemas
 - Start, set, reset, state, next, lines and finish session APIs
 - Next-open queries support optional parameters, including from finished snapshots, via the API and CLI
 - Constant internal start overrides and empty multiple-choice reset; evaluate mutations before saving
