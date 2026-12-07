@@ -258,6 +258,37 @@ function publicValue(variable: Variable, value: unknown): number | string | bool
   return null;
 }
 
+function decimalToMinorUnits(value: number, precision: number): bigint | null {
+  if (!Number.isFinite(value)) return null;
+  const [mantissa = "", exponentText = "0"] = value.toString().toLowerCase().split("e");
+  const negative = mantissa.startsWith("-");
+  const [whole = "0", fraction = ""] = mantissa.replace(/^-/, "").split(".");
+  const digits = BigInt(`${whole}${fraction}`);
+  const shift = Number(exponentText) - fraction.length + precision;
+  let minor: bigint;
+  if (shift >= 0) minor = digits * 10n ** BigInt(shift);
+  else {
+    const divisor = 10n ** BigInt(-shift);
+    if (digits % divisor !== 0n) return null;
+    minor = digits / divisor;
+  }
+  if (negative) minor = -minor;
+  return minor <= BigInt(Number.MAX_SAFE_INTEGER) && minor >= BigInt(Number.MIN_SAFE_INTEGER) ? minor : null;
+}
+
+function exportMinorUnits(minor: bigint, precision: number): number | null {
+  if (minor > BigInt(Number.MAX_SAFE_INTEGER) || minor < BigInt(Number.MIN_SAFE_INTEGER)) return null;
+  const negative = minor < 0n;
+  const absolute = negative ? -minor : minor;
+  const scale = 10n ** BigInt(precision);
+  const whole = absolute / scale;
+  const fraction = (absolute % scale).toString().padStart(precision, "0");
+  const text = `${negative ? "-" : ""}${whole}${precision === 0 ? "" : `.${fraction}`}`;
+  const result = Number(text);
+  if (decimalToMinorUnits(result, precision) !== minor) return null;
+  return Object.is(result, -0) ? 0 : result;
+}
+
 export function evaluate(model: Model, inputs: Record<string, unknown>, data: Record<string, unknown[]> = {}): Evaluation {
   const graph = compileDependencyGraph(model);
   const expressionEnv = createExpressionEnvironment(model);
@@ -794,21 +825,6 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   const positions: ResultPosition[] = [];
   const itemRelevantVariables = new Set<string>();
   let totalMinorUnits: bigint | null = 0n;
-  const minorScale = 10n ** BigInt(model.pricing?.pricePrecision ?? 2);
-
-  const decimalToMinorUnits = (value: number, precision: number): bigint | null => {
-    if (!Number.isFinite(value)) return null;
-    const normalized = Object.is(value, -0) ? 0 : value;
-    const text = normalized.toFixed(precision);
-    const sign = text.startsWith("-") ? -1n : 1n;
-    const unsigned = text.replace(/^-/, "");
-    const [whole = "0", fraction = ""] = unsigned.split(".");
-    const digits = `${whole}${fraction.padEnd(precision, "0").slice(0, precision)}`;
-    const minor = BigInt(digits || "0") * sign;
-    if (minor > BigInt(Number.MAX_SAFE_INTEGER) || minor < -BigInt(Number.MAX_SAFE_INTEGER)) return null;
-    void minorScale;
-    return minor;
-  };
 
   for (const item of model.items ?? []) {
     const expressions = [item.when, item.article, item.quantity, item.price, ...(Object.values(item.data ?? {}).map((entry) =>
@@ -929,17 +945,17 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
         const precision = model.pricing?.pricePrecision ?? 2;
         unitPrice = roundHalfAwayFromZero(priceResult.value, precision);
         const minor = decimalToMinorUnits(unitPrice, precision);
-        if (minor === null) {
+        if (minor === null || exportMinorUnits(minor, precision) === null) {
           status = "error";
+          unitPrice = null;
           errors.push({ target: `position:${item.id}`, ruleId: null, message: "Unit price is not safely representable", field: "price" });
         } else if (quantity !== null) {
           lineMinorUnits = minor * BigInt(quantity);
-          if (lineMinorUnits > BigInt(Number.MAX_SAFE_INTEGER) || lineMinorUnits < -BigInt(Number.MAX_SAFE_INTEGER)) {
+          positionTotal = exportMinorUnits(lineMinorUnits, precision);
+          if (positionTotal === null) {
             status = "error";
             lineMinorUnits = null;
-            errors.push({ target: `position:${item.id}`, ruleId: null, message: "Line total exceeds safe export range", field: "total" });
-          } else {
-            positionTotal = Number(lineMinorUnits) / (10 ** (model.pricing?.pricePrecision ?? 2));
+            errors.push({ target: `position:${item.id}`, ruleId: null, message: "Line total is not safely representable", field: "total" });
           }
         }
       } else {
@@ -971,11 +987,6 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     if (status !== "error" && (article === null || quantity === null || unitPrice === null)) status = "incomplete";
     if (status === "ok" && lineMinorUnits !== null) {
       if (totalMinorUnits !== null) totalMinorUnits += lineMinorUnits;
-      if (totalMinorUnits !== null && (totalMinorUnits > BigInt(Number.MAX_SAFE_INTEGER) || totalMinorUnits < -BigInt(Number.MAX_SAFE_INTEGER))) {
-        totalMinorUnits = null;
-        status = "error";
-        errors.push({ target: "result:total", ruleId: null, message: "Aggregate total exceeds safe export range", field: "total" });
-      }
     } else if (status !== "ok") {
       totalMinorUnits = null;
     }
@@ -997,6 +1008,10 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   }
 
   if (!model.items || model.items.length === 0) totalMinorUnits = 0n;
+  if (totalMinorUnits !== null && exportMinorUnits(totalMinorUnits, model.pricing?.pricePrecision ?? 2) === null) {
+    totalMinorUnits = null;
+    errors.push({ target: "result:total", ruleId: null, message: "Aggregate total is not safely representable", field: "total" });
+  }
 
   const blockers: Blocker[] = [];
   for (const variable of model.variables) {
@@ -1068,21 +1083,9 @@ export function buildResult(model: Model, evaluation: Evaluation, status: Result
   }
 
   const precision = model.pricing?.pricePrecision ?? 2;
-  const exportMinor = (minor: bigint | null): number | null => {
-    if (minor === null) return null;
-    if (minor === 0n) return 0;
-    const sign = minor < 0n ? "-" : "";
-    const absolute = minor < 0n ? -minor : minor;
-    const scale = 10n ** BigInt(precision);
-    const whole = absolute / scale;
-    const fraction = (absolute % scale).toString().padStart(precision, "0");
-    const text = precision === 0 ? `${sign}${whole}` : `${sign}${whole}.${fraction}`;
-    const result = Number(text);
-    return Object.is(result, -0) ? 0 : result;
-  };
 
   let total: number | null = null;
-  if (evaluation.totalMinorUnits !== null) total = exportMinor(evaluation.totalMinorUnits);
+  if (evaluation.totalMinorUnits !== null) total = exportMinorUnits(evaluation.totalMinorUnits, precision);
   if (evaluation.positions.some((position) => position.status !== "ok")) total = null;
 
   return {

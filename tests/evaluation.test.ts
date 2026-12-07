@@ -347,4 +347,68 @@ items:
       total: 180,
     }));
   });
+
+  test("rounds unit prices before exact multiplication and checks line exports", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: quantity, kind: parameter, type: int, default: 2}
+pricing: {currency: EUR, pricePrecision: 2}
+items:
+  - {id: item, article: '"item"', quantity: 'quantity', price: '1.005'}
+`);
+    const ordinary = evaluate(model, {});
+    expect(ordinary.positions[0]).toMatchObject({ unitPrice: 1.01, total: 2.02, status: "ok" });
+    expect(buildResult(model, ordinary, "final").total).toBe(2.02);
+
+    const unrepresentable = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: unused, kind: parameter, type: bool}
+pricing: {currency: EUR, pricePrecision: 2}
+items:
+  - {id: item, article: '"item"', quantity: '9007199254740991', price: '0.01'}
+`);
+    const failed = evaluate(unrepresentable, {});
+    expect(failed.positions[0]).toMatchObject({ status: "error", total: null });
+    expect(failed.state.errors).toContainEqual(expect.objectContaining({ target: "position:item", field: "total" }));
+    expect(failed.state.completion.canFinish).toBe(false);
+  });
+
+  test("checks the aggregate decimal round-trip without invalidating its positions", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: unused, kind: parameter, type: bool}
+pricing: {currency: EUR, pricePrecision: 2}
+items:
+  - {id: large, article: '"large"', price: '90071992547409.9'}
+  - {id: cent, article: '"cent"', price: '0.01'}
+`);
+    const result = evaluate(model, {});
+    expect(result.positions.map((position) => position.status)).toEqual(["ok", "ok"]);
+    expect(result.state.errors).toContainEqual(expect.objectContaining({ target: "result:total", field: "total" }));
+    expect(buildResult(model, result, "provisional").total).toBeNull();
+    expect(result.state.completion.canFinish).toBe(false);
+  });
+
+  test("checks the final aggregate after exact cancellation", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: unused, kind: parameter, type: bool}
+pricing: {currency: EUR, pricePrecision: 2}
+items:
+  - {id: large, article: '"large"', price: '90071992547409.9'}
+  - {id: cent, article: '"cent"', price: '0.01'}
+  - {id: credit, article: '"credit"', price: '-0.01'}
+`);
+    const result = evaluate(model, {});
+    expect(result.state.completion.canFinish).toBe(true);
+    expect(buildResult(model, result, "final").total).toBe(90071992547409.9);
+  });
 });
