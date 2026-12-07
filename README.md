@@ -4,7 +4,7 @@ confX is a generic, embeddable evaluation engine for **configurable products** (
 
 All product logic lives in a declarative YAML **model**: parameters the user chooses, rules that compute values and constraints, and items that become order lines. The engine has no domain knowledge. Whenever a parameter changes, it re-evaluates the whole model and returns a consistent state: values, constraints, conflicts, errors, the next open question, and a priced list of order lines.
 
-> **Status: early implementation.** The specification is complete ([`specs/MISSION.md`](specs/MISSION.md)). Project setup (WP 0), model loading and hashing (WP 1), the CEL expression environment (WP 2), and variable-stage evaluation (WP 3) are implemented. The CEL library gate and table spike are verified (see [`specs/cel-verification.md`](specs/cel-verification.md)). Constraint completion, items/results, session layer and CLI are **not implemented yet**. API and CLI sections below describe the specified design, not working code.
+> **Status: minimum CLI path implemented.** Project setup (WP 0), model loading and hashing (WP 1), the CEL expression environment (WP 2), variable-stage evaluation (WP 3), basic constraints/items/results (WP 4/6), a JSON session foundation (WP 8) and the main CLI flow (WP 10) are working. Full validation, tables, localization and derivation remain incomplete. See [`specs/README`](specs/README).
 
 ## Contents
 
@@ -236,13 +236,13 @@ From [`specs/MISSION.md` §9](specs/MISSION.md):
 | 1 | Model schema and loader, `hashModel` | ✅ done |
 | 2 | Expression engine (CEL environment, unknown, numeric helpers) | ✅ done |
 | 3 | Dependency graph, variable evaluation, sections, next-open-parameter | ✅ done |
-| 4 | Constraints, conflicts, taint, errors | |
+| 4 | Constraints, conflicts, taint, errors | ⚙ partial |
 | 5 | Localization | |
-| 6 | Items, result, authoritative completion | |
+| 6 | Items, result, authoritative completion | ⚙ partial |
 | 7 / 7a | Model validator / tables | |
-| 8 | Session layer foundations | |
+| 8 | Session layer foundations | ⚙ partial |
 | 9 | Session API, derivation, diffs | |
-| 10 | CLI | |
+| 10 | CLI | ⚙ partial |
 | 11 | Model reference docs | |
 
 **Milestone M1** (first end-to-end path): WP 0–4 and 6 with the validator parts they need, for models without tables. Then the session layer and the start/set/reset/state/lines/next/finish commands with their CLI commands.

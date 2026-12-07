@@ -1,0 +1,69 @@
+# confX Implementation Progress
+
+## Minimum testable state
+
+Reached: a desk model can be validated, started, configured, priced and finished through the JSON CLI.
+
+Verified command flow:
+
+```sh
+pnpm build
+node dist/cli/main.js validate tests/golden/core/desk/model.yaml
+node dist/cli/main.js start tests/golden/core/desk/model.yaml --store /tmp/confx-store
+node dist/cli/main.js set --session <id> material oak --store /tmp/confx-store
+node dist/cli/main.js set --session <id> width 120 --store /tmp/confx-store
+node dist/cli/main.js lines --session <id> --store /tmp/confx-store
+node dist/cli/main.js finish --session <id> --store /tmp/confx-store
+```
+
+Verified desk result:
+
+- `desk`: 180 EUR
+- `oak_surcharge`: 36 EUR
+- `total`: 216 EUR
+- Finish: `finished: true`, completion has no blockers
+
+## Implemented
+
+| Area | State |
+|---|---|
+| WP 0 project setup and golden harness | Complete |
+| WP 1 model schema, loader and hashing | Complete |
+| WP 2 CEL environment and library gates | Complete |
+| WP 3 dependency graph and variable evaluation | Complete |
+| WP 4 constraints, taint and basic conflicts | Partial |
+| WP 6 desk items, result formatting and completion blockers | Partial |
+| WP 8 JSON-backed session foundation | Partial |
+| WP 10 thin JSON CLI | Partial |
+
+### Working code
+
+- Pure core model loading, validation and canonical hashes
+- CEL environment, strict helpers and typed table support
+- Target graph, rule selection, effective values and sections
+- Parameter availability, bounds, pattern and choice conflicts
+- Basic taint propagation
+- Conditional item outcomes and desk result totals
+- Atomic JSON session storage
+- Start, set, reset, state, next, lines and finish session APIs
+- Validate, start, set, reset, state, next, lines and finish CLI commands
+
+## Remaining before full M1
+
+- Complete WP 4 error/taint/causedBy propagation and default rejection
+- Complete item status/error propagation and exact monetary export checks
+- Add the model validator's full semantic/cross-field checks
+- Complete table data validation and choicesFrom
+- Complete session source/version/notice/snapshot behavior
+- Add CLI argument and exit-code test coverage
+- Add localization and full session derivation/diffs
+
+## Validation
+
+After each implementation milestone:
+
+```sh
+pnpm check
+```
+
+Current suite: 80 tests, typecheck, lint and build passing.
