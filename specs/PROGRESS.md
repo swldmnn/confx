@@ -48,6 +48,7 @@ Verified desk result:
 - Inconsistent effective bounds are reported without hiding or blaming user input
 - Conflict provenance and target-level static taint propagation
 - Static error-derived flags and graph-based relevance for variable-target errors
+- Calculated values and item data reject invalid types and unsafe integers
 - Conditional item outcomes and checked minor-unit price, line and total exports
 - Atomic JSON session storage
 - Start, set, reset, state, next, lines and finish session APIs

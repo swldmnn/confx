@@ -263,6 +263,27 @@ rules:
     expect(result.state.errors.map((error) => error.ruleId)).toEqual(expect.arrayContaining(["bad_guard", "bad_value", "bad_bound_guard"]));
   });
 
+  test("rejects calculated values outside their type or safe export range", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: tooLarge, kind: output, type: int}
+  - {id: mismatch, kind: output, type: bool}
+  - {id: color, kind: output, type: choice, choices: [{id: red}]}
+rules:
+  - {target: tooLarge, expr: '9007199254740991 + 1'}
+  - {target: mismatch, expr: '1'}
+  - {target: color, expr: '"blue"'}
+`);
+    const result = evaluate(model, {});
+    for (const id of ["tooLarge", "mismatch", "color"]) {
+      expect(result.state.variables[id]).toMatchObject({ status: "error", value: null, source: "rule" });
+      expect(result.state.errors).toContainEqual(expect.objectContaining({ target: id }));
+    }
+    expect(result.state.completion.canFinish).toBe(false);
+  });
+
   test("propagates static error derivation without suppressing short-circuited values", () => {
     const model = loadModel(`
 schemaVersion: 1
@@ -410,5 +431,30 @@ items:
     const result = evaluate(model, {});
     expect(result.state.completion.canFinish).toBe(true);
     expect(buildResult(model, result, "final").total).toBe(90071992547409.9);
+  });
+
+  test("exports safe integer item data and reports invalid values at their exact keys", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: unused, kind: parameter, type: bool}
+pricing: {currency: EUR}
+items:
+  - id: item
+    article: '"item"'
+    price: '1.0'
+    data:
+      count: '42'
+      bad.number: '9007199254740991 + 1'
+      bad.text: {textKey: '42'}
+`);
+    const result = evaluate(model, {});
+    expect(result.positions[0]?.data).toEqual({ count: 42, "bad.number": null, "bad.text": null });
+    expect(result.state.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({ target: "position:item", field: "data", dataKey: "bad.number" }),
+      expect.objectContaining({ target: "position:item", field: "data", dataKey: "bad.text" }),
+    ]));
+    expect(result.state.completion.canFinish).toBe(false);
   });
 });

@@ -258,6 +258,18 @@ function publicValue(variable: Variable, value: unknown): number | string | bool
   return null;
 }
 
+function validCalculatedValue(variable: Variable, value: unknown): boolean {
+  if (variable.type === "int") {
+    return typeof value === "bigint" && value >= BigInt(Number.MIN_SAFE_INTEGER) && value <= BigInt(Number.MAX_SAFE_INTEGER);
+  }
+  if (variable.type === "float") return typeof value === "number" && Number.isFinite(value);
+  if (variable.type === "bool") return typeof value === "boolean";
+  if (variable.type === "string") return typeof value === "string";
+  const selected: unknown[] = variable.multiple ? (Array.isArray(value) ? value : [null]) : [value];
+  return selected.every((id) => typeof id === "string" && variable.choices?.some((choice) => choice.id === id))
+    && new Set(selected).size === selected.length;
+}
+
 function decimalToMinorUnits(value: number, precision: number): bigint | null {
   if (!Number.isFinite(value)) return null;
   const [mantissa = "", exponentText = "0"] = value.toString().toLowerCase().split("e");
@@ -479,7 +491,8 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
               value = true;
             } else value = result.value;
           } else {
-            if (declaration.type === "int" && typeof result.value === "bigint") value = Number(result.value);
+            if (declaration.type === "int" && typeof result.value === "bigint"
+              && result.value >= BigInt(Number.MIN_SAFE_INTEGER) && result.value <= BigInt(Number.MAX_SAFE_INTEGER)) value = Number(result.value);
             else if (declaration.type === "float" && typeof result.value === "number") {
               value = declaration.precision !== undefined ? roundHalfAwayFromZero(result.value, declaration.precision) : result.value;
             } else {
@@ -644,11 +657,16 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       active = ruleIdentity(rule);
       const result = expressionEnv.evaluate(rule.expr, context());
       if (result.status === "success") {
-        outcomeStatus = "ok";
-        outcomeValue = result.value;
         outcomeSource = "rule";
-        if (variable?.type === "float" && typeof outcomeValue === "number" && variable.precision !== undefined) {
-          outcomeValue = roundHalfAwayFromZero(outcomeValue, variable.precision);
+        if (variable && !validCalculatedValue(variable, result.value)) {
+          outcomeStatus = "error";
+          errors.push({ target: node, ruleId: active, message: `Rule result is invalid for ${variable.type}` });
+        } else {
+          outcomeStatus = "ok";
+          outcomeValue = result.value;
+          if (variable?.type === "float" && typeof outcomeValue === "number" && variable.precision !== undefined) {
+            outcomeValue = roundHalfAwayFromZero(outcomeValue, variable.precision);
+          }
         }
       } else if (result.status === "unknown") {
         outcomeStatus = "undecided";
@@ -973,9 +991,15 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       const expression = typeof entry === "string" ? entry : entry.textKey;
       const value = expressionEnv.evaluate(expression, context());
       if (value.status === "success") {
-        if (typeof entry === "object") dataOutput[key] = { textKey: typeof value.value === "string" ? value.value : "" };
-        else if (typeof value.value === "string" || typeof value.value === "number" || typeof value.value === "boolean") dataOutput[key] = value.value;
-        else dataOutput[key] = null;
+        if (typeof entry === "object" && typeof value.value === "string") dataOutput[key] = { textKey: value.value };
+        else if (typeof entry === "string" && typeof value.value === "bigint"
+          && value.value >= BigInt(Number.MIN_SAFE_INTEGER) && value.value <= BigInt(Number.MAX_SAFE_INTEGER)) dataOutput[key] = Number(value.value);
+        else if (typeof entry === "string" && (typeof value.value === "string" || typeof value.value === "number" || typeof value.value === "boolean")) dataOutput[key] = value.value;
+        else {
+          status = "error";
+          dataOutput[key] = null;
+          errors.push({ target: `position:${item.id}`, ruleId: null, message: "Invalid item data value", field: "data", dataKey: key });
+        }
       } else if (value.status === "unknown") dataOutput[key] = null;
       else {
         status = "error";
