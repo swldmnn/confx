@@ -236,6 +236,44 @@ variables:
     expect((await getOrderLines(id, { storeDir })).data.status).toBe("final");
   });
 
+  test("audits explicit source switches only after successful commands", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    const originalPath = join(storeDir, "original.yaml");
+    const replacementPath = join(storeDir, "replacement.yaml");
+    const changedPath = join(storeDir, "changed.yaml");
+    const text = `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int}
+`;
+    await writeFile(originalPath, text);
+    await writeFile(replacementPath, text);
+    await writeFile(changedPath, text.replace('modelVersion: "1"', 'modelVersion: "2"'));
+    const id = (await startSession(originalPath, { storeDir })).data.sessionId;
+    const sessionPath = join(storeDir, "sessions", `${id}.json`);
+    const original = await readFile(sessionPath, "utf8");
+    await expect(getState(id, { storeDir, modelPath: changedPath })).rejects.toMatchObject({ code: "model_changed" });
+    expect(await readFile(sessionPath, "utf8")).toBe(original);
+    await unlink(originalPath);
+    await expect(getState(id, { storeDir })).rejects.toMatchObject({ code: "model_not_found" });
+    await getState(id, { storeDir, modelPath: replacementPath });
+    const switched = JSON.parse(await readFile(sessionPath, "utf8")) as {
+      modelSource: unknown; sourceChanges: unknown[]; acceptedChanges: unknown[];
+    };
+    expect(switched.modelSource).toEqual({ kind: "path", path: replacementPath });
+    expect(switched.sourceChanges).toEqual([expect.objectContaining({
+      from: { kind: "path", path: originalPath }, to: { kind: "path", path: replacementPath },
+    })]);
+    expect(switched.acceptedChanges).toEqual([]);
+    await getState(id, { storeDir, modelPath: replacementPath });
+    const unchanged = JSON.parse(await readFile(sessionPath, "utf8")) as { sourceChanges: unknown[] };
+    expect(unchanged.sourceChanges).toHaveLength(1);
+    await finishSession(id, { storeDir });
+    await expect(getState(id, { storeDir, modelPath: changedPath })).rejects.toMatchObject({ code: "invalid_argument" });
+  });
+
   test("rejects semantically invalid models before creating a session", async () => {
     const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
     temporaryDirs.push(storeDir);

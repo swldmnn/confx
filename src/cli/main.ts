@@ -60,6 +60,10 @@ async function run(): Promise<void> {
   const storeDir = storeOption.value ?? process.env.CONFX_STORE ?? ".confx";
   const force = args.includes("--force");
   args = args.filter((arg) => arg !== "--force");
+  const modelOption = takeOption(args, "--model");
+  args = modelOption.args;
+  const modelPath = modelOption.value;
+  const sessionOptions = { storeDir, force, ...(modelPath === null ? {} : { modelPath }) };
 
   const sessionOption = takeOption(args, "--session");
   args = sessionOption.args;
@@ -121,29 +125,29 @@ async function run(): Promise<void> {
     const id = args[0];
     const text = args[1];
     if (!id || text === undefined) usage("set requires <id> <value>");
-    writeSuccess(await setParameter(sessionId, id, parseValue(text), { storeDir, force }));
+    writeSuccess(await setParameter(sessionId, id, parseValue(text), sessionOptions));
     return;
   }
   if (command === "reset") {
     const id = args[0];
     if (!id) usage("reset requires <id>");
-    writeSuccess(await resetParameter(sessionId, id, { storeDir, force }));
+    writeSuccess(await resetParameter(sessionId, id, sessionOptions));
     return;
   }
   if (command === "state") {
-    writeSuccess(await getState(sessionId, { storeDir, force, ...(locale === null ? {} : { locale }) }));
+    writeSuccess(await getState(sessionId, { ...sessionOptions, ...(locale === null ? {} : { locale }) }));
     return;
   }
   if (command === "next") {
-    writeSuccess(await getNextOpenParameter(sessionId, { storeDir, force }));
+    writeSuccess(await getNextOpenParameter(sessionId, sessionOptions));
     return;
   }
   if (command === "lines") {
-    writeSuccess(await getOrderLines(sessionId, { storeDir, force, ...(locale === null ? {} : { locale }) }));
+    writeSuccess(await getOrderLines(sessionId, { ...sessionOptions, ...(locale === null ? {} : { locale }) }));
     return;
   }
   if (command === "finish") {
-    const response = await finishSession(sessionId, { storeDir, force });
+    const response = await finishSession(sessionId, sessionOptions);
     writeSuccess(response);
     if ("finished" in response.data && !response.data.finished) process.exitCode = 4;
     return;

@@ -61,6 +61,7 @@ Verified desk result:
 - Unfinished sessions reload models, check input compatibility and accept model/engine changes with `force`
 - Text and engine-version observations are persisted once; finished reads use snapshots
 - Finish stores a self-contained model, inputs, metadata, state and result snapshot
+- Explicit model source switches are checked and audited
 - Validate, start, set, reset, state, next, lines and finish CLI commands
 
 ## Remaining before full M1
@@ -68,7 +69,7 @@ Verified desk result:
 - Complete WP 4 error and dependency edge-case coverage
 - Complete item status/error propagation and failed-dependency handling
 - Add the model validator's full semantic/cross-field checks
-- Complete session source switching and storage/source abstractions
+- Complete session storage/source abstractions and remaining audit behavior
 - Add CLI argument and exit-code test coverage
 - Add M1 golden cases and verify all mandatory non-table requirements end to end
 

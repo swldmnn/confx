@@ -78,6 +78,7 @@ export type StoredSession = {
 export interface StoreOptions {
   storeDir?: string;
   force?: boolean;
+  modelPath?: string;
   clock?: () => Date;
 }
 
@@ -238,7 +239,18 @@ function evaluateSession(session: StoredSession): State {
 }
 
 async function loadCurrentModel(session: StoredSession, options: StoreOptions): Promise<{ notices: SessionNotice[]; changed: boolean; textsChanged: boolean }> {
-  const loaded = await loadPathModel(session.modelPath);
+  const source: ModelReference = options.modelPath === undefined
+    ? session.modelSource
+    : { kind: "path", path: resolve(options.modelPath) };
+  let loaded: { modelText: string; translations: Record<string, string>; model: Model };
+  if (source.kind === "path") loaded = await loadPathModel(source.path);
+  else {
+    const model = loadModel(source.model, source.translations);
+    const diagnostics = validateModel(model, source.translations).filter((entry) => entry.severity === "error");
+    if (diagnostics.length > 0) throw new ConfxError("model_invalid", "Invalid model", { diagnostics });
+    loaded = { modelText: source.model, translations: source.translations, model };
+  }
+  const sourceChanged = JSON.stringify(source) !== JSON.stringify(session.modelSource);
   const hashes = hashModel(loaded.modelText, loaded.translations);
   const stored = { logicHash: session.logicHash, modelVersion: session.modelVersion, engineVersion: session.engineVersion };
   const current = { logicHash: hashes.logicHash, modelVersion: loaded.model.modelVersion, engineVersion };
@@ -276,7 +288,10 @@ async function loadCurrentModel(session: StoredSession, options: StoreOptions): 
       return [id, inputDefinition(variable)];
     }));
   }
-  const changed = logicChanged || textsChanged || session.engineVersion !== engineVersion;
+  if (sourceChanged) session.sourceChanges.push({ at: timestamp(options), from: session.modelSource, to: source });
+  const changed = sourceChanged || logicChanged || textsChanged || session.engineVersion !== engineVersion;
+  session.modelSource = source;
+  if (source.kind === "path") session.modelPath = source.path;
   session.model = loaded.model;
   session.modelText = loaded.modelText;
   session.translations = loaded.translations;
@@ -461,6 +476,7 @@ export async function resetParameter(
 
 function checkFinishedOptions(options: StoreOptions): void {
   if (options.force) throw new ConfxError("invalid_argument", "Cannot force a finished session", { argument: "force", reason: "session_finished" });
+  if (options.modelPath !== undefined) throw new ConfxError("invalid_argument", "Cannot change the model of a finished session", { argument: "modelPath", reason: "session_finished" });
 }
 
 async function saveObservedChanges(session: StoredSession, options: StoreOptions, changed: boolean): Promise<void> {
