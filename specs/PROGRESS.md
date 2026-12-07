@@ -83,6 +83,7 @@ Verified desk result:
 - CLI parses typed values and tests validation, refusal, lock and usage exit codes
 - CLI accepts option-like string values after the `--` terminator
 - Unsupported locale options are rejected instead of silently returning untranslated data
+- User-facing examples describe the available locale-free APIs and CLI commands
 - Model-file validation returns diagnostics for parsing, schema and semantic failures
 
 ## Remaining before full M1

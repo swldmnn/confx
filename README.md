@@ -21,10 +21,10 @@ All product logic lives in a declarative YAML **model**: parameters the user cho
 ## Why confX
 
 - **Declarative models.** Product experts write YAML and [CEL](https://cel.dev) expressions. They don't write code.
-- **Deterministic.** Evaluation is a pure function of model, inputs and table data. Sessions store only the user's inputs, and the full state is recomputed on every call.
+- **Deterministic.** Evaluation is a pure function of model and inputs. Unfinished session state is recomputed on every call.
 - **Never silently wrong.** A value that violates a constraint is kept and reported as a conflict, not dropped. Undecidable values are `unknown`, errors are reported per target, and nothing can be finished while conflicts or relevant errors remain.
 - **Exact prices.** Unit prices are rounded first, then multiplied and summed in integer minor units. The result total is the single source of truth for the price.
-- **Auditable.** Finishing a session stores a self-contained snapshot: the final state, the order lines, the inputs, the full model and translations, and the table data used.
+- **Auditable.** Finishing a session stores a self-contained snapshot: the final state, the order lines, the inputs, and the full model and translations.
 - **Embeddable.** The core has no I/O, so it can run in the browser. A session layer and a JSON CLI sit on top.
 
 **Not in v1:** UI, quote documents, tax, multiple currencies, user management, a database, an HTTP server, and session locking.
@@ -33,17 +33,16 @@ All product logic lives in a declarative YAML **model**: parameters the user cho
 
 | Concept | Meaning |
 |---|---|
-| **Model** | YAML file with variables, rules, items and table declarations. Immutable at runtime. |
+| **Model** | YAML file with variables, rules and items. Immutable at runtime. |
 | **Parameter** | A value the user provides (e.g. width, material). Can be mandatory, have a default, and carry constraints (`min`, `max`, `format`, choices, availability). |
 | **Internal** | A helper value: either a **constant** (its default, which can be overridden once when a session starts) or **calculated** by rules. |
 | **Output** | A calculated value (e.g. area). Never set directly. |
 | **Rule** | A CEL expression that assigns a value or changes an attribute (`min`, `max`, `available`, per-choice availability). Optional `when:` guards, first match wins. |
 | **Item** | A template for one order line: article, quantity, unit price and extra data, optionally conditional. |
-| **Table** | Reference data (e.g. products with prices and stock) declared in the model and supplied from outside. Pinned per session. |
-| **Session** | One configuration run. Stores only inputs and pinned table data, never derived state. |
+| **Session** | One configuration run. Stores inputs and, on finish, a snapshot of the result. |
 | **Result** | The export for external systems such as an e-shop: order lines plus the total. |
 
-All texts live in one translation file per locale. Models contain only translation ids, and `localize` turns them into text.
+Text files are validated separately from model logic. State and results contain translation ids rather than localized text.
 
 ## A model at a glance
 
@@ -102,8 +101,8 @@ Three layers, with the boundary enforced by lint:
 
 | Layer | Entry point | Responsibility |
 |---|---|---|
-| **Core** | `confx/core` | Pure functions: load, validate, evaluate, build the result, localize, diff, hash. No files, clock or random ids. Works in the browser. |
-| **Session** | `confx` | Sessions as atomic JSON files, model and data sources, version and change checks, snapshots, derivation. |
+| **Core** | `confx/core` | Pure functions: load, validate, evaluate, build the result and hash. No files, clock or random ids. Works in the browser. |
+| **Session** | `confx` | Sessions as atomic JSON files, model sources, version and change checks, snapshots. |
 | **CLI** | `confx` bin | Argument parsing, JSON on stdout, exit codes. No logic of its own. |
 
 Tech stack: TypeScript, Node.js ≥ 24, ESM only. Libraries: [`@marcbachmann/cel-js`](https://github.com/marcbachmann/cel-js) for expressions, [`yaml`](https://eemeli.org/yaml/) for parsing, [`zod`](https://zod.dev) for schemas (the source of truth for all public contracts), and [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) for SHA-256.
@@ -115,12 +114,12 @@ Signatures follow [`specs/CORE_SPEC.md` §6](specs/CORE_SPEC.md).
 **Core (pure):**
 
 ```ts
-import { loadModel, validateModel, evaluate, buildResult, localize } from "confx/core";
+import { loadModel, validateModel, evaluate, buildResult } from "confx/core";
 
 const model = loadModel(yamlText, { en: enYaml, de: deYaml });
-const evaluation = evaluate(model, { material: "oak", width: 120n }, {});
+const diagnostics = validateModel(model);
+const evaluation = evaluate(model, { material: "oak", width: 120 });
 const result = buildResult(model, evaluation, "provisional");
-const localized = localize(model, result, "de");
 ```
 
 **Sessions:** every command returns `{ data, notices }`.
@@ -136,7 +135,7 @@ const lines = await getOrderLines(sessionId);
 const finished = await finishSession(sessionId);          // { finished: true, state, result } or blockers
 ```
 
-Other commands: `resetParameter`, `getState`, `deriveSession` (a new session from an existing one, with a diff, e.g. to re-price an old configuration), and `validateModelFile`. Failures throw `ConfxError` with a stable `code`.
+Other commands: `resetParameter`, `getState`, and `validateModelFile`. Failures throw `ConfxError` with a stable `code`.
 
 ## CLI
 
@@ -147,7 +146,6 @@ confx set   --session <id> material oak
 confx next  --session <id>
 confx lines --session <id>
 confx finish --session <id>
-confx derive --session <id> --carry-defaults
 ```
 
 Output is always JSON on stdout (`{data, notices}` or `{error}`). Exit codes: `0` success, `1` usage or value error, `2` invalid model or data, `3` not found or a version mismatch that needs `--force`, `4` finish refused, `5` session already finished. Sessions are stored in `--store`, `$CONFX_STORE`, or `./.confx/`.
