@@ -42,6 +42,7 @@ Verified desk result:
 - Static default type, constraint and choice-membership validation
 - Rule target, reachability, CEL guard and dependency-cycle validation
 - Rule and item expression result types, presence-map references and section-cycle validation
+- Static choice literals, integer bounds and constant-internal precision checks
 - CEL environment, strict helpers and typed table support
 - Target graph, rule selection, effective values and sections
 - State exposes declared rule targets and question-ordered mandatory blockers

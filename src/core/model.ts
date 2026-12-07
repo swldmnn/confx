@@ -4,7 +4,7 @@ import { isAlias, isMap, isScalar, parseDocument, visit, type Document, type Nod
 import { z } from "zod";
 import { ConfxError } from "./errors.js";
 import { compileDependencyGraph } from "./evaluation.js";
-import { celTypeForVariable, createExpressionEnvironment } from "./expression.js";
+import { celTypeForVariable, createExpressionEnvironment, roundHalfAwayFromZero } from "./expression.js";
 import type { ValidationDiagnostic } from "./contracts/audit.js";
 
 export const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/);
@@ -205,6 +205,39 @@ function presenceAccesses(ast: unknown): Array<string | null> {
           && "args" in key && typeof key.args === "string") found.push(key.args);
         else found.push(null);
         return;
+      }
+    }
+    visitNode(expression.args);
+  };
+  visitNode(ast);
+  return found;
+}
+
+function choiceLiterals(ast: unknown, variables: Variable[]): Array<{ variable: string; value: string }> {
+  const found: Array<{ variable: string; value: string }> = [];
+  type Node = { op?: string; args?: unknown };
+  const add = (identifier: Node | undefined, literal: Node | undefined): void => {
+    if (identifier?.op !== "id" || typeof identifier.args !== "string" || literal?.op !== "value" || typeof literal.args !== "string") return;
+    const variable = variables.find((entry) => entry.id === identifier.args && entry.type === "choice" && entry.choices !== undefined);
+    if (variable && !variable.choices?.some((choice) => choice.id === literal.args)) found.push({ variable: variable.id, value: literal.args });
+  };
+  const visitNode = (node: unknown): void => {
+    if (node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const entry of node) visitNode(entry);
+      return;
+    }
+    const expression = node as Node;
+    if (Array.isArray(expression.args)) {
+      const [left, right] = expression.args as [Node | undefined, Node | undefined];
+      if (expression.op === "==" || expression.op === "!=") {
+        add(left, right);
+        add(right, left);
+      } else if (expression.op === "in") {
+        add(right, left);
+        if (right?.op === "list" && Array.isArray(right.args)) {
+          for (const literal of right.args) add(left, literal as Node);
+        }
       }
     }
     visitNode(expression.args);
@@ -443,6 +476,10 @@ export function validateModel(model: Model | string, translations: LoadOptions =
       let valid = isValidType && variable.kind !== "output";
       if (typeof value === "number") {
         valid &&= (variable.min === undefined || value >= variable.min) && (variable.max === undefined || value <= variable.max);
+        if (variable.kind === "internal" && variable.type === "float" && variable.precision !== undefined
+          && !rules.some((rule) => rule.target === variable.id)) {
+          valid &&= roundHalfAwayFromZero(value, variable.precision) === value;
+        }
       }
       if (typeof value === "string" && format) valid &&= format.test(value);
       if (variable.type === "choice" && isValidType) {
@@ -452,6 +489,14 @@ export function validateModel(model: Model | string, translations: LoadOptions =
       }
       if (!valid) {
         diagnostics.push(diagnostic("invalid_default", `Invalid default for ${variable.id}`, ["variables", index, "default"]));
+      }
+    }
+    if (variable.type === "int") {
+      for (const field of ["min", "max"] as const) {
+        const bound = variable[field];
+        if (bound !== undefined && !Number.isSafeInteger(bound)) {
+          diagnostics.push(diagnostic("invalid_field", `Integer ${field} must be a safe integer`, ["variables", index, field]));
+        }
       }
     }
     if (variable.kind === "internal" && !rules.some((rule) => rule.target === variable.id) && variable.default === undefined) {
@@ -530,12 +575,16 @@ export function validateModel(model: Model | string, translations: LoadOptions =
       if (expected && !expected.includes(result.type ?? "")) {
         diagnostics.push(diagnostic("expression_type", `Expected ${expected.join(" or ")}, got ${result.type}`, path));
       }
-      const accesses = presenceAccesses(environment.environment.parse(expression).ast);
+      const ast = environment.environment.parse(expression).ast;
+      const accesses = presenceAccesses(ast);
       for (const access of accesses) {
         if (access === null) diagnostics.push(diagnostic("invalid_expression", "Presence map access requires a literal key", path));
         else if (!variables.some((variable) => variable.id === access)) {
           diagnostics.push(diagnostic("invalid_reference", `Unknown presence map variable: ${access}`, path));
         }
+      }
+      for (const literal of choiceLiterals(ast, variables)) {
+        diagnostics.push(diagnostic("invalid_choice_literal", `Unknown choice ${literal.value} for ${literal.variable}`, path));
       }
     };
     for (const [index, rule] of rules.entries()) {

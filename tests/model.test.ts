@@ -133,6 +133,25 @@ rules:
     expect(diagnostics.map((entry) => entry.code)).toEqual(expect.arrayContaining(["section_cycle", "dependency_cycle"]));
   });
 
+  test("validates choice literals, integer bounds, and constant precision", () => {
+    const diagnostics = validateModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int, min: 1.5}
+  - {id: color, kind: parameter, type: choice, choices: [{id: red}]}
+  - {id: rate, kind: internal, type: float, precision: 1, default: 1.25}
+  - {id: flag, kind: output, type: bool}
+rules:
+  - {target: flag, expr: 'color == "blue"'}
+`);
+    expect(diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "invalid_field", path: ["variables", 0, "min"] }),
+      expect.objectContaining({ code: "invalid_default", path: ["variables", 2, "default"] }),
+      expect.objectContaining({ code: "invalid_choice_literal", path: ["rules", 0, "expr"] }),
+    ]));
+  });
+
   test("hash ignores table source and text paths", () => {
     const a = `
 schemaVersion: 1
