@@ -3,7 +3,7 @@ import {
   Completion, Conflict, EvalError, Id, ResultPosition, SectionState, TargetState, Value, VariableState, VariableType, Warning,
 } from "./state.js";
 
-// Audit, diff and diagnostic contracts, specs/MISSION.md 3.11.
+// Audit, diff and diagnostic contracts, specs/CORE_SPEC.md 3.11.
 
 export const Timestamp = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 export type Timestamp = z.infer<typeof Timestamp>;

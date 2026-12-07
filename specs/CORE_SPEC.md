@@ -1,4 +1,4 @@
-# confX: Mission and Planning Base
+# confX: Core Specification
 
 ## 1. Mission
 confX is a generic, embeddable evaluation engine for configurable products (CPQ).

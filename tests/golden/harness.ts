@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { join, relative, sep } from "node:path";
 import { describe, expect, test } from "vitest";
 
-// Golden-file harness (specs/MISSION.md 8). Generic over suites: the core suite registers pure-core
+// Golden-file harness (specs/CORE_SPEC.md 8). Generic over suites: the core suite registers pure-core
 // operations; the session suite (WP 8–9) will register session commands with an injected clock,
 // id generator, isolated store and model source via its own `createContext`.
 

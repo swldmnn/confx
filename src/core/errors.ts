@@ -1,6 +1,6 @@
 import type { ErrorCode, ErrorDetails } from "./contracts/audit.js";
 
-// Typed library failure, specs/MISSION.md 3.10. Callers switch on `code`, never on `message`.
+// Typed library failure, specs/CORE_SPEC.md 3.10. Callers switch on `code`, never on `message`.
 export class ConfxError<C extends ErrorCode = ErrorCode> extends Error {
   readonly code: C;
   readonly details: ErrorDetails[C] | undefined;

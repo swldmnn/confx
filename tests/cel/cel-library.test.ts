@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { createExpressionEnvironment, roundHalfAwayFromZero } from "../../src/core/index.js";
 import { loadModel } from "../../src/core/index.js";
 
-// Pinned-library verification (specs/MISSION.md 3.3, 3.4, 3.12, WP 2 gates). The engine relies on
+// Pinned-library verification (specs/CORE_SPEC.md 3.3, 3.4, 3.12, WP 2 gates). The engine relies on
 // every behavior asserted here; a library upgrade that changes any of it must fail this suite.
 // Findings and the local patch are documented in specs/cel-verification.md.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Thin JSON CLI wrapper over the session API (specs/MISSION.md 6.3).
+// Thin JSON CLI wrapper over the session API (specs/CORE_SPEC.md 6.3).
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import {

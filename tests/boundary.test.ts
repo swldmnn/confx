@@ -1,7 +1,7 @@
 import { ESLint } from "eslint";
 import { describe, expect, test } from "vitest";
 
-// The core/session boundary is enforced by lint (specs/MISSION.md 6.1).
+// The core/session boundary is enforced by lint (specs/CORE_SPEC.md 6.1).
 const eslint = new ESLint();
 
 const lint = async (code: string, filePath: string) => {

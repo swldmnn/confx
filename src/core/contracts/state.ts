@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Public output contracts, specs/MISSION.md 3.9. Zod schemas are the source of truth; types are inferred.
+// Public output contracts, specs/CORE_SPEC.md 3.9. Zod schemas are the source of truth; types are inferred.
 
 export const Id = z.string();
 export type Id = z.infer<typeof Id>;

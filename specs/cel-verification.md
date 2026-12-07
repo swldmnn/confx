@@ -5,7 +5,7 @@ Library: `@marcbachmann/cel-js` **8.0.0**, pinned exactly, with a local patch
 Executable evidence: `tests/cel/cel-library.test.ts`. Any library upgrade must keep that suite green
 and re-evaluate the patch.
 
-Verdict: **both gates pass.** Signed 64-bit behavior conforms to MISSION.md 3.4 after the patch and
+Verdict: **both gates pass.** Signed 64-bit behavior conforms to CORE_SPEC.md 3.4 after the patch and
 one validator check. Typed table rows work as specified in 3.12, so 3.12 needs no revision.
 
 ## 1. Signed 64-bit int
@@ -42,7 +42,7 @@ or the patched library must be bundled or forked under its own name.
 ## 2. Doubles
 
 Double arithmetic follows IEEE: `1.0/0.0` is `Infinity`, `0.0/0.0` is `NaN`, overflow is `Infinity`,
-all without an error. MISSION.md 3.4 requires non-finite numeric results to be evaluation errors. The
+all without an error. CORE_SPEC.md 3.4 requires non-finite numeric results to be evaluation errors. The
 engine checks every rule result, attribute result and item field result and reports a non-finite
 double as an evaluation error on that target. Non-finite **intermediate** values are not caught by
 this check (e.g. `1.0/0.0 > 5.0` is `true`); see open question below.

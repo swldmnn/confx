@@ -4,8 +4,6 @@ confX is a generic, embeddable evaluation engine for **configurable products** (
 
 All product logic lives in a declarative YAML **model**: parameters the user chooses, rules that compute values and constraints, and items that become order lines. The engine has no domain knowledge. Whenever a parameter changes, it re-evaluates the whole model and returns a consistent state: values, constraints, conflicts, errors, the next open question, and a priced list of order lines.
 
-> **Status: minimum CLI path implemented.** Project setup (WP 0), model loading and hashing (WP 1), the CEL expression environment (WP 2), variable-stage evaluation (WP 3), basic constraints/items/results (WP 4/6), a JSON session foundation (WP 8) and the main CLI flow (WP 10) are working. Full validation, tables, localization and derivation remain incomplete. See [`specs/README`](specs/README).
-
 ## Contents
 
 - [Why confX](#why-confx)
@@ -13,12 +11,11 @@ All product logic lives in a declarative YAML **model**: parameters the user cho
 - [A model at a glance](#a-model-at-a-glance)
 - [Evaluation in brief](#evaluation-in-brief)
 - [Architecture](#architecture)
-- [Planned API](#planned-api)
-- [Planned CLI](#planned-cli)
+- [Core API](#core-api)
+- [CLI](#cli)
 - [Development](#development)
 - [Project layout](#project-layout)
 - [Testing](#testing)
-- [Roadmap](#roadmap)
 - [Documentation](#documentation)
 
 ## Why confX
@@ -50,7 +47,7 @@ All texts live in one translation file per locale. Models contain only translati
 
 ## A model at a glance
 
-A minimal desk (the full example is in [`specs/MISSION.md` §11.1](specs/MISSION.md) and in `tests/golden/core/desk/`):
+A minimal desk (the full example is in [`specs/CORE_SPEC.md` §11.1](specs/CORE_SPEC.md) and in `tests/golden/core/desk/`):
 
 ```yaml
 schemaVersion: 1
@@ -88,7 +85,7 @@ Expressions use strict CEL typing: `int` and `float` don't mix without explicit 
 
 ## Evaluation in brief
 
-The normative rules are in [`specs/MISSION.md` §3–4](specs/MISSION.md). The essentials:
+The normative rules are in [`specs/CORE_SPEC.md` §3–4](specs/CORE_SPEC.md). The essentials:
 
 1. **Dependency graph.** Rules form a graph of targets (values and attributes). It is evaluated in topological order, and cycles are model errors.
 2. **First match.** Rules for one target are tried in order, and the first rule whose `when` is true is used. A rule without `when` is the fallback and must come last.
@@ -111,9 +108,9 @@ Three layers, with the boundary enforced by lint:
 
 Tech stack: TypeScript, Node.js ≥ 24, ESM only. Libraries: [`@marcbachmann/cel-js`](https://github.com/marcbachmann/cel-js) for expressions, [`yaml`](https://eemeli.org/yaml/) for parsing, [`zod`](https://zod.dev) for schemas (the source of truth for all public contracts), and [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) for SHA-256.
 
-## Planned API
+## Core API
 
-> Not implemented yet. Signatures follow [`specs/MISSION.md` §6](specs/MISSION.md).
+Signatures follow [`specs/CORE_SPEC.md` §6](specs/CORE_SPEC.md).
 
 **Core (pure):**
 
@@ -139,11 +136,9 @@ const lines = await getOrderLines(sessionId, { locale: "en" });
 const finished = await finishSession(sessionId);          // { finished: true, state, result } or blockers
 ```
 
-Other commands: `resetParameter`, `getState`, `deriveSession` (a new session from an existing one, with a diff, e.g. to re-price an old configuration), and `validateModelFile`. Failures throw `ConfxError` with a stable `code` (already implemented in `src/core/errors.ts`).
+Other commands: `resetParameter`, `getState`, `deriveSession` (a new session from an existing one, with a diff, e.g. to re-price an old configuration), and `validateModelFile`. Failures throw `ConfxError` with a stable `code`.
 
-## Planned CLI
-
-> Not implemented yet. The current `confx` binary is a stub.
+## CLI
 
 ```sh
 confx validate desk/model.yaml
@@ -186,7 +181,8 @@ Conventions:
 
 ```
 specs/
-  MISSION.md              Normative specification (concepts, model format, evaluation, API, CLI)
+  CORE_SPEC.md            Normative specification (concepts, model format, evaluation, API, CLI)
+  PROGRESS.md             Implementation status and milestone history
   cel-verification.md     Findings and patch for the CEL library
 src/
   core/                   Pure core (confx/core)
@@ -196,8 +192,8 @@ src/
     expression.ts         CEL environment, unknown handling, numeric helpers and typed tables
     model.ts              Model schemas, loader and model/text hashes
     version.ts            engineVersion, supported schema versions
-  session/                Session layer (confx), currently re-exports the core
-  cli/main.ts             CLI entry point (stub)
+  session/                Session and JSON store implementation
+  cli/main.ts             JSON CLI entry point
 tests/
   golden/
     harness.ts            Golden-file test harness
@@ -222,32 +218,12 @@ tests/golden/core/<case>/
 - The harness runs each step, records `{op, ok, value}` or `{op, ok: false, error}`, and compares with `expected.json`.
 - Output is JSON with sorted keys. Values JSON can't represent exactly (`bigint`, `-0`, `NaN`, `Infinity`, `undefined`) are tagged, e.g. `{"$bigint": "42"}`, so they never match by accident.
 - Generate or update expectations with `pnpm test:update`, then **review the diff**. Never edit `expected.json` by hand. A case without `expected.json` fails unless you run the update.
-- New operations are registered in `tests/golden/core/core.golden.test.ts` as work packages land. A session suite with a fake clock, ids and an isolated store follows in WP 8–9 and plugs into the same harness.
+- New operations are registered in `tests/golden/core/core.golden.test.ts`. Session cases use isolated stores and injected clock/id behavior.
 
 Other suites: library pinning (`tests/cel/`), contract schemas, and lint-boundary tests. The CLI will get a small separate suite for argument parsing and exit codes.
 
-## Roadmap
-
-From [`specs/MISSION.md` §9](specs/MISSION.md):
-
-| WP | Scope | Status |
-|---|---|---|
-| 0 | Project setup, contracts, golden harness | ✅ done |
-| 1 | Model schema and loader, `hashModel` | ✅ done |
-| 2 | Expression engine (CEL environment, unknown, numeric helpers) | ✅ done |
-| 3 | Dependency graph, variable evaluation, sections, next-open-parameter | ✅ done |
-| 4 | Constraints, conflicts, taint, errors | ⚙ partial |
-| 5 | Localization | |
-| 6 | Items, result, authoritative completion | ⚙ partial |
-| 7 / 7a | Model validator / tables | |
-| 8 | Session layer foundations | ⚙ partial |
-| 9 | Session API, derivation, diffs | |
-| 10 | CLI | ⚙ partial |
-| 11 | Model reference docs | |
-
-**Milestone M1** (first end-to-end path): WP 0–4 and 6 with the validator parts they need, for models without tables. Then the session layer and the start/set/reset/state/lines/next/finish commands with their CLI commands.
-
 ## Documentation
 
-- [`specs/MISSION.md`](specs/MISSION.md): the full normative specification, including the model format (§3), evaluation semantics (§4), sessions and versioning (§5), API and CLI (§6), validation checks (§7), and examples (§11).
+- [`specs/CORE_SPEC.md`](specs/CORE_SPEC.md): the full normative specification, including the model format (§3), evaluation semantics (§4), sessions and versioning (§5), API and CLI (§6), validation checks (§7), and examples (§11).
+- [`specs/PROGRESS.md`](specs/PROGRESS.md): implementation progress and milestone history.
 - [`specs/cel-verification.md`](specs/cel-verification.md): pinned CEL library behavior, the local patch, and open questions.

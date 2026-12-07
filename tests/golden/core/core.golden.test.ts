@@ -3,7 +3,7 @@ import { ConfxError, engineVersion, evaluate, hashModel, loadModel, nextOpenPara
 import { defineGoldenSuite, type Operation } from "../harness.js";
 
 // Pure-core golden suite. Operations receive fixture contents as strings only: no filesystem,
-// clock, random ids or session APIs (specs/MISSION.md 8). Each work package registers its operations here
+// clock, random ids or session APIs (specs/CORE_SPEC.md 8). Each work package registers its operations here
 // (WP 1: loadModel/hashModel, WP 3+: evaluate, ...).
 
 interface CoreContext {

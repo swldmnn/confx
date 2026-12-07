@@ -4,7 +4,7 @@ import {
 } from "./audit.js";
 import { Blocker, Result, SessionStatus, State, VariableState } from "./state.js";
 
-// Session state and command response contracts, specs/MISSION.md 3.9 and 3.10.
+// Session state and command response contracts, specs/CORE_SPEC.md 3.9 and 3.10.
 
 export const SessionState = State.extend({
   sessionId: z.string(),
