@@ -65,6 +65,37 @@ variables:
     expect(diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_regex", path: ["variables", 0, "format"] }));
   });
 
+  test("detects effective-value cycles, invalid targets, and unreachable rules", () => {
+    const diagnostics = validateModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int, default: 10}
+  - {id: outputValue, kind: output, type: int}
+rules:
+  - {target: width.max, expr: 'width + 1'}
+  - {target: outputValue, expr: '1'}
+  - {target: outputValue, expr: '2'}
+  - {target: outputValue.available, expr: 'true'}
+`);
+    expect(diagnostics.map((entry) => entry.code)).toEqual(expect.arrayContaining([
+      "dependency_cycle", "unreachable_rule", "invalid_field",
+    ]));
+  });
+
+  test("reports invalid CEL and non-boolean rule guards", () => {
+    const diagnostics = validateModel(`
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: x, kind: output, type: int}
+rules:
+  - {target: x, when: '1', expr: 'missing + 1'}
+`);
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: "expression_type", path: ["rules", 0, "when"] }));
+    expect(diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_expression", path: ["rules", 0, "expr"] }));
+  });
+
   test("hash ignores table source and text paths", () => {
     const a = `
 schemaVersion: 1

@@ -3,6 +3,8 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import { isAlias, isMap, isScalar, parseDocument, visit, type Document, type Node } from "yaml";
 import { z } from "zod";
 import { ConfxError } from "./errors.js";
+import { compileDependencyGraph } from "./evaluation.js";
+import { createExpressionEnvironment } from "./expression.js";
 import type { ValidationDiagnostic } from "./contracts/audit.js";
 
 export const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/);
@@ -434,16 +436,17 @@ export function validateModel(model: Model | string, translations: LoadOptions =
   const tableIds = new Map(tables.map((table) => [table.id, table]));
   const ruleIds = new Set<string>();
   const targetCounts = new Map<string, number>();
+  const unguardedTargets = new Set<string>();
   for (const [index, rule] of rules.entries()) {
     let generatedId: string | undefined;
+    const count = (targetCounts.get(rule.target) ?? 0) + 1;
+    targetCounts.set(rule.target, count);
     if (rule.id !== undefined) {
       if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(rule.id) || ruleIds.has(rule.id)) {
         diagnostics.push(diagnostic(ruleIds.has(rule.id) ? "duplicate_id" : "invalid_id", `Invalid or duplicate rule id: ${rule.id}`, ["rules", index, "id"]));
       }
       ruleIds.add(rule.id);
     } else {
-      const count = (targetCounts.get(rule.target) ?? 0) + 1;
-      targetCounts.set(rule.target, count);
       generatedId = `${rule.target}#${count}`;
       if (ruleIds.has(generatedId)) {
         diagnostics.push(diagnostic("duplicate_id", `Generated rule id collision: ${generatedId}`, ["rules", index, "target"]));
@@ -458,6 +461,45 @@ export function validateModel(model: Model | string, translations: LoadOptions =
     } else if (targetParts.length === 1) {
       if (variable.kind === "parameter") {
         diagnostics.push(diagnostic("invalid_field", `Parameters cannot be assigned by rules: ${rule.target}`, ["rules", index, "target"]));
+      }
+    } else {
+      const validAttribute = variable.kind === "parameter" && (
+        (targetParts.length === 2 && targetParts[1] === "available")
+        || (targetParts.length === 2 && (targetParts[1] === "min" || targetParts[1] === "max")
+          && (variable.type === "int" || variable.type === "float"))
+        || (targetParts.length === 4 && targetParts[1] === "choices" && targetParts[3] === "available"
+          && variable.choices?.some((choice) => choice.id === targetParts[2]))
+      );
+      if (!validAttribute) diagnostics.push(diagnostic("invalid_field", `Invalid rule target: ${rule.target}`, ["rules", index, "target"]));
+    }
+    if (unguardedTargets.has(rule.target)) {
+      diagnostics.push(diagnostic("unreachable_rule", `Rule follows an unguarded rule for ${rule.target}`, ["rules", index]));
+    }
+    if (rule.when === undefined) unguardedTargets.add(rule.target);
+  }
+
+  if (!diagnostics.some((entry) => entry.code === "invalid_id" || entry.code === "duplicate_id")) {
+    const environment = createExpressionEnvironment(loaded);
+    let expressionsValid = true;
+    for (const [index, rule] of rules.entries()) {
+      for (const field of ["when", "expr"] as const) {
+        const expression = rule[field];
+        if (expression === undefined) continue;
+        const result = environment.check(expression);
+        if (!result.valid) {
+          expressionsValid = false;
+          diagnostics.push(diagnostic("invalid_expression", result.error?.message ?? "Invalid CEL expression", ["rules", index, field]));
+        } else if (field === "when" && result.type !== "bool") {
+          diagnostics.push(diagnostic("expression_type", "Rule guard must return bool", ["rules", index, field]));
+        }
+      }
+    }
+    if (expressionsValid) {
+      try {
+        compileDependencyGraph(loaded);
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== "Dependency cycle detected") throw error;
+        diagnostics.push(diagnostic("dependency_cycle", error.message, ["rules"]));
       }
     }
   }
