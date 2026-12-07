@@ -1,8 +1,8 @@
 # confX Implementation Progress
 
-## Minimum testable state
+## M1: minimum end-to-end path
 
-Reached: a desk model can be validated, started, configured, priced and finished through the JSON CLI.
+Reached for models without tables: the desk model can be validated, started, configured, priced and finished through the JSON CLI. Refusals, conflicts, snapshots, version acceptance and finished-session locking are covered by tests.
 
 Verified command flow:
 
@@ -28,13 +28,15 @@ Verified desk result:
 | Area | State |
 |---|---|
 | WP 0 project setup and golden harness | Complete |
-| WP 1 model schema, loader and hashing | Partial; semantic validation remains |
+| WP 1 model schema, loader and hashing | Complete for M1 |
 | WP 2 CEL environment and library gates | Complete |
-| WP 3 dependency graph and variable evaluation | Partial; error propagation and validation remain |
-| WP 4 constraints, taint and basic conflicts | Partial |
-| WP 6 desk items, result formatting and completion blockers | Partial |
-| WP 8 JSON-backed session foundation | Partial |
-| WP 10 thin JSON CLI | Partial |
+| WP 3 dependency graph and variable evaluation | Complete for M1 |
+| WP 4 constraints, taint and conflicts | Complete for M1 |
+| WP 6 items, result formatting and completion blockers | Complete for M1 |
+| WP 7 model validation | Complete for M1 models without tables |
+| WP 8 JSON-backed session foundation | Complete for M1 |
+| WP 9 session commands | Start, set, reset, state, next, lines and finish |
+| WP 10 thin JSON CLI | M1 commands complete |
 
 ### Working code
 
@@ -102,16 +104,9 @@ Verified desk result:
 - User-facing examples describe the available locale-free APIs and CLI commands
 - Model-file validation returns diagnostics for parsing, schema and semantic failures
 
-## Remaining before full M1
+## Deferred beyond M1
 
-- Complete WP 4 error and dependency edge-case coverage
-- Complete item status/error propagation and failed-dependency handling
-- Add the model validator's full semantic/cross-field checks
-- Complete remaining session audit and compatibility edge cases
-- Complete CLI argument and exit-code edge cases
-- Expand M1 golden cases and verify mandatory non-table requirements end to end
-
-Tables, localization and full session derivation/diffs are outside M1.
+Tables, localization, session derivation and diffs are outside M1. Broader golden coverage of deferred features belongs with their implementation.
 
 ## Validation
 
