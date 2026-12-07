@@ -98,6 +98,7 @@ Verified desk result:
 
 ## Remaining before full M1
 
+- Resolve non-finite intermediate-double semantics: CEL currently evaluates `1.0 / 0.0 > 5.0` as true instead of reporting division by zero; `specs/cel-verification.md` records the open choice
 - Complete WP 4 error and dependency edge-case coverage
 - Complete item status/error propagation and failed-dependency handling
 - Add the model validator's full semantic/cross-field checks
