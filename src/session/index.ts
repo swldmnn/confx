@@ -1,7 +1,7 @@
 // Session layer entry point (`confx`). WP 8–9 session commands.
 export * from "../core/index.js";
 
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
@@ -67,10 +67,31 @@ async function readSession(sessionId: string, options: StoreOptions): Promise<St
 
 async function writeSession(storeDir: string, session: StoredSession): Promise<void> {
   const path = sessionPath(storeDir, session.sessionId);
-  await mkdir(dirname(path), { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
-  await writeFile(temporary, JSON.stringify(session), "utf8");
-  await rename(temporary, path);
+  const temporary = `${path}.${randomUUID()}.tmp`;
+  let created = false;
+  try {
+    await mkdir(dirname(path), { recursive: true });
+    const file = await open(temporary, "wx");
+    created = true;
+    try {
+      await file.writeFile(JSON.stringify(session), "utf8");
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    await rename(temporary, path);
+  } catch {
+    if (created) {
+      try {
+        await unlink(temporary);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          throw new ConfxError("storage_error", "Could not save session or remove temporary file", { sessionId: session.sessionId, operation: "save" });
+        }
+      }
+    }
+    throw new ConfxError("storage_error", "Could not save session", { sessionId: session.sessionId, operation: "save" });
+  }
 }
 
 async function loadPathModel(modelPath: string): Promise<{ modelText: string; translations: Record<string, string>; model: Model }> {

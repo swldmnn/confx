@@ -52,7 +52,7 @@ Verified desk result:
 - Failed value causes propagate through unknowns to item outcomes without duplicate diagnostics
 - Calculated values and item data reject invalid types and unsafe integers
 - Conditional item outcomes and checked minor-unit price, line and total exports
-- JSON session writes via temporary-file rename; flush/durability remains to be implemented
+- Flushed JSON session writes via unique temporary-file rename
 - Start, set, reset, state, next, lines and finish session APIs
 - Constant internal start overrides and empty multiple-choice reset; evaluate mutations before saving
 - Session start rejects model errors detected by the current validator
@@ -63,7 +63,7 @@ Verified desk result:
 - Complete WP 4 error and dependency edge-case coverage
 - Complete item status/error propagation and failed-dependency handling
 - Add the model validator's full semantic/cross-field checks
-- Complete session source reload, version/acceptance checks, notices, durable writes and audit snapshots
+- Complete session source reload, version/acceptance checks, notices and audit snapshots
 - Add CLI argument and exit-code test coverage
 - Add M1 golden cases and verify all mandatory non-table requirements end to end
 

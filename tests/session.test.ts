@@ -105,4 +105,13 @@ rules:
     await expect(startSession(modelPath, { storeDir }))
       .rejects.toMatchObject({ code: "model_invalid", details: { diagnostics: expect.arrayContaining([expect.objectContaining({ code: "dependency_cycle" })]) } });
   });
+
+  test("reports storage failures as typed save errors", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
+    temporaryDirs.push(storeDir);
+    await writeFile(join(storeDir, "sessions"), "not a directory");
+    const modelPath = join(process.cwd(), "tests/golden/core/desk/model.yaml");
+    await expect(startSession(modelPath, { storeDir }))
+      .rejects.toMatchObject({ code: "storage_error", details: { operation: "save" } });
+  });
 });
