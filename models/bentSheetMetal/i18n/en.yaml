@@ -1,0 +1,38 @@
+#Sections
+sec_shape.name: Shape
+sec_material.name: Material
+sec_dimensions.name: Dimensions
+sec_angles.name: Angles
+
+#Parameters
+
+shape.name: Shape
+material_type.name: Material
+alu_type.name: Aluminium type
+alu_strength.name: Strength
+alu_vis.name: Visibile side
+cho_type.name: Chopper type
+cho_strength.name: Strength
+measuring_side.name: Measuring side
+dim_length.name: Length
+dim_a.name: Dimension A
+dim_b.name: Dimension B
+dim_c.name: Dimension C
+ang_a.name: Angle A
+ang_b.name: Angle B
+
+shape.choices.l_shape: L-shape
+shape.choices.u_shape: U-shape
+material_type.choices.aluminium: Aluminium
+material_type.choices.chopper: Chopper
+alu_type.choices.alu_structured: Structured
+alu_type.choices.alu_plain: Plain
+alu_strength.choices.alu_1_5: 1.5 mm
+alu_strength.choices.alu_2_5: 2.5 mm
+alu_vis.choices.inside: Inside
+alu_vis.choices.outside: Outside
+cho_type.choices.cho_plain: Smooth
+cho_strength.choices.cho_0_5: 0.5 mm
+measuring_side.choices.inside: Inside
+measuring_side.choices.outside: Outside
+result.name: Bent sheet metal

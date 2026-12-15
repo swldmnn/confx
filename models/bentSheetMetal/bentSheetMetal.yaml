@@ -1,0 +1,46 @@
+schemaVersion: 1
+model: desk
+modelVersion: "1.0"
+defaultLocale: en
+translations: {en: i18n/en.yaml}
+
+sections:
+  - {id: sec_shape}
+  - {id: sec_material}
+  - {id: sec_dimensions}
+  - {id: sec_angles}
+
+variables:
+  - {id: shape, kind: parameter, type: choice, mandatory: true, section: sec_shape, choices: [{id: l_shape}, {id: u_shape}]}
+  - {id: material_type, kind: parameter, type: choice, mandatory: true, section: sec_material, choices: [{id: aluminium}, {id: chopper}]}
+  - {id: alu_type, kind: parameter, type: choice, mandatory: true, section: sec_material, choices: [{id: alu_structured}, {id: alu_plain}]}
+  - {id: alu_strength, kind: parameter, type: choice, mandatory: true, section: sec_material, choices: [{id: alu_1_5}, {id: alu_2_5}]}
+  - {id: alu_vis, kind: parameter, type: choice, mandatory: true, section: sec_material, choices: [{id: inside}, {id: outside}]}
+  
+  - {id: cho_type, kind: parameter, type: choice, mandatory: true, section: sec_material, choices: [{id: cho_plain}]}
+  - {id: cho_strength, kind: parameter, type: choice, mandatory: true, section: sec_material, choices: [{id: cho_0_5}]}
+
+  - {id: measuring_side, kind: parameter, type: choice, mandatory: true, section: sec_dimensions, choices: [{id: inside}, {id: outside}]}
+  - {id: dim_length, kind: parameter, type: int, min: 30 , max: 2000 ,mandatory: true, section: sec_dimensions}
+  - {id: dim_a, kind: parameter, type: int, min: 23 , max: 1977 ,mandatory: true, section: sec_dimensions}
+  - {id: dim_b, kind: parameter, type: int, min: 23 , max: 1977 ,mandatory: true, section: sec_dimensions}
+  - {id: dim_c, kind: parameter, type: int, min: 23 , max: 1977 ,mandatory: true, section: sec_dimensions}
+
+  - {id: ang_a, kind: parameter, type: int, min: 90 , max: 160 ,mandatory: true, section: sec_angles}
+  - {id: ang_b, kind: parameter, type: int, min: 90 , max: 160 ,mandatory: true, section: sec_angles}
+
+  - {id: pricePerMm, kind: internal, type: int, default: 2}
+
+rules:
+  - {id: alu_type_available, target: alu_type.available, expr: 'has(set.material_type) && material_type == "aluminium"'}
+  - {id: alu_strength_available, target: alu_strength.available, expr: 'has(set.material_type) && material_type == "aluminium"'}
+  - {id: alu_vis_available, target: alu_vis.available, expr: 'has(set.material_type) && material_type == "aluminium"'}
+  - {id: cho_type_available, target: cho_type.available, expr: 'has(set.material_type) && material_type == "chopper"'}
+  - {id: cho_strength_available, target: cho_strength.available, expr: 'has(set.material_type) && material_type == "chopper"'}
+  - {id: dim_c_available, target: dim_c.available, expr: 'has(set.shape) && shape == "u_shape"'}
+  - {id: ang_b_available, target: ang_b.available, expr: 'has(set.shape) && shape == "u_shape"'}
+
+pricing: {currency: EUR, pricePrecision: 2}
+
+items:
+  - {id: result, article: 'material_type == "aluminium" ? alu_type + "_article" : cho_type + "_article"', price: 'double(dim_length) * double(pricePerMm)'}
