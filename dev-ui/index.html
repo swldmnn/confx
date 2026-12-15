@@ -11,8 +11,14 @@
   <main>
     <header>
       <div><h1>confX development UI</h1><p>Local testing only · values and labels use model IDs</p></div>
-      <button id="new-session" type="button">New session</button>
     </header>
+    <div class="model-selection">
+      <label for="model-path">Model file path</label>
+      <input id="model-path" type="text" placeholder="Path to model.yaml">
+      <button id="new-session" type="button">New session</button>
+      <button id="choose-model" type="button">Choose file</button>
+      <small>Click New session to load the path. Relative paths are resolved from the server's working directory.</small>
+    </div>
     <p id="message" role="status" aria-live="polite"></p>
     <div id="session" hidden>
       <p id="session-info"></p>
@@ -26,7 +32,22 @@
         </section>
       </div>
       <details><summary>Full state and result</summary><pre id="raw"></pre></details>
+      <details>
+        <summary>Model YAML at session start</summary>
+        <p id="loaded-model-path"></p>
+        <pre id="model-text"></pre>
+      </details>
     </div>
   </main>
+  <dialog id="file-chooser" aria-labelledby="file-chooser-title">
+    <h2 id="file-chooser-title">Choose a model file</h2>
+    <p id="browse-directory"></p>
+    <div class="browse-actions">
+      <button id="browse-up" type="button">Parent directory</button>
+      <button id="browse-cancel" type="button">Cancel</button>
+    </div>
+    <p id="browse-status" role="status" aria-live="polite"></p>
+    <div id="browse-list" aria-label="Directories and YAML files"></div>
+  </dialog>
 </body>
 </html>

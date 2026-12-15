@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -48,6 +48,7 @@ type Reply = {
   };
   result: { status: string; total: number | null };
   notices: unknown[];
+  model?: { path: string; text: string };
 };
 
 async function api(body: object): Promise<Reply> {
@@ -71,6 +72,73 @@ describe("development UI server", () => {
       body: JSON.stringify({ action: "start" }),
     });
     expect(response.status).toBe(403);
+  });
+
+  test("selects a model and returns the exact loaded YAML", async () => {
+    const desk = await api({ action: "start" });
+    const deskPath = join(process.cwd(), "tests/golden/core/desk/model.yaml");
+    expect(desk.model).toEqual({ path: deskPath, text: await readFile(deskPath, "utf8") });
+
+    const selected = await api({ action: "start", modelPath: "tests/golden/core/constraints/model.yaml" });
+    const selectedPath = join(process.cwd(), "tests/golden/core/constraints/model.yaml");
+    expect(selected.model).toEqual({ path: selectedPath, text: await readFile(selectedPath, "utf8") });
+    expect(selected.state.variables.gate).toBeDefined();
+    expect(selected.state.sessionId).not.toBe(desk.state.sessionId);
+
+    const missing = await fetch(`${origin}/api`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin },
+      body: JSON.stringify({ action: "start", modelPath: join(store, "missing.yaml") }),
+    });
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toMatchObject({ error: { code: "model_not_found" } });
+    expect((await api({ action: "state", sessionId: selected.state.sessionId })).state.variables.gate).toBeDefined();
+  });
+
+  test("browses directories and YAML files, and reports invalid directories", async () => {
+    const root = join(store, "browse");
+    const folder = join(root, "folder with spaces");
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(root, "model.yaml"), "model");
+    await writeFile(join(root, "other.YML"), "model");
+    await writeFile(join(root, "notes.txt"), "not a model");
+    const browse = (directory: string) => fetch(`${origin}/api`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin },
+      body: JSON.stringify({ action: "browse", directory }),
+    });
+    const response = await browse(root);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      directory: root,
+      parent: store,
+      entries: [
+        { name: "folder with spaces", path: folder, type: "directory" },
+        { name: "model.yaml", type: "file" },
+        { name: "other.YML", type: "file" },
+      ],
+    });
+    const empty = await browse(folder);
+    expect(await empty.json()).toMatchObject({ directory: folder, parent: root, entries: [] });
+    const invalid = await browse(join(root, "missing"));
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ error: expect.stringContaining("Cannot read directory") });
+  });
+
+  test.skipIf(process.platform === "win32")("includes symlinked directories and reports broken links", async () => {
+    const root = join(store, "browse-links");
+    await mkdir(join(root, "target"), { recursive: true });
+    await symlink(join(root, "target"), join(root, "link"));
+    await symlink(join(root, "missing"), join(root, "broken"));
+    const response = await fetch(`${origin}/api`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin },
+      body: JSON.stringify({ action: "browse", directory: root }),
+    });
+    expect(response.status).toBe(200);
+    const body = await response.json() as { entries: unknown[] };
+    expect(body.entries).toContainEqual({ name: "link", path: join(root, "link"), type: "directory" });
+    expect(body.entries).toContainEqual({ name: "broken", path: join(root, "broken"), type: "unavailable", error: "ENOENT" });
   });
 
   test("exercises conflicts, reset, concurrent updates, finishing and locking", async () => {

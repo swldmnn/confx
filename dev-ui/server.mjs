@@ -1,9 +1,10 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ConfxError,
+  FileModelSource,
   finishSession,
   getOrderLines,
   getState,
@@ -13,7 +14,7 @@ import {
 } from "../dist/session/index.js";
 
 const directory = dirname(fileURLToPath(import.meta.url));
-const modelPath = resolve(process.argv[2] ?? resolve(directory, "../tests/golden/core/desk/model.yaml"));
+const defaultModelPath = resolve(process.argv[2] ?? resolve(directory, "../tests/golden/core/desk/model.yaml"));
 const portText = process.env.CONFX_DEV_PORT ?? "3000";
 if (!/^\d+$/.test(portText) || Number(portText) > 65535) throw new Error("CONFX_DEV_PORT must be a port number from 0 to 65535");
 const port = Number(portText);
@@ -53,11 +54,58 @@ function requiredString(body, key) {
   return body[key];
 }
 
+async function browse(body) {
+  const path = body.directory === undefined
+    ? dirname(body.modelPath === undefined ? defaultModelPath : resolve(requiredString(body, "modelPath")))
+    : resolve(requiredString(body, "directory"));
+  let contents;
+  try {
+    contents = await readdir(path, { withFileTypes: true });
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes(error.code)) {
+      throw new RequestError(`Cannot read directory ${path}: ${error.message}`);
+    }
+    throw error;
+  }
+  const entries = await Promise.all(contents.map(async (entry) => {
+    const entryPath = join(path, entry.name);
+    let type = entry;
+    if (entry.isSymbolicLink()) {
+      try {
+        type = await stat(entryPath);
+      } catch (error) {
+        if (typeof error.code !== "string") throw error;
+        return { name: entry.name, path: entryPath, type: "unavailable", error: error.code };
+      }
+    }
+    if (type.isDirectory()) return { name: entry.name, path: entryPath, type: "directory" };
+    if (type.isFile() && /\.ya?ml$/i.test(entry.name)) return { name: entry.name, path: entryPath, type: "file" };
+    return null;
+  }));
+  const visible = entries.filter((entry) => entry !== null);
+  visible.sort((a, b) => (a.type === "directory" ? 0 : 1) - (b.type === "directory" ? 0 : 1) || a.name.localeCompare(b.name));
+  const parent = dirname(path);
+  return { directory: path, parent: parent === path ? null : parent, entries: visible };
+}
+
 async function execute(action, body) {
+  if (action === "browse") return browse(body);
   let response;
+  let model;
   if (action === "start") {
-    const started = await startSession(modelPath);
+    const modelPath = resolve(body.modelPath === undefined ? defaultModelPath : requiredString(body, "modelPath"));
+    const source = new FileModelSource();
+    let modelText;
+    const modelSource = {
+      async load(reference) {
+        const contents = await source.load(reference);
+        modelText = contents.modelText;
+        return contents;
+      },
+    };
+    const started = await startSession(modelPath, { modelSource });
     response = { data: started.data.state, notices: started.notices };
+    model = { path: modelPath, text: modelText };
   } else {
     const sessionId = requiredString(body, "sessionId");
     if (action === "state") response = await getState(sessionId);
@@ -69,7 +117,7 @@ async function execute(action, body) {
     } else throw new RequestError("Unknown action");
   }
   const lines = await getOrderLines(response.data.sessionId);
-  return { state: response.data, result: lines.data, notices: [...response.notices, ...lines.notices] };
+  return { state: response.data, result: lines.data, notices: [...response.notices, ...lines.notices], ...(model && { model }) };
 }
 
 const server = createServer(async (request, response) => {
@@ -108,7 +156,7 @@ const server = createServer(async (request, response) => {
   }
   try {
     const action = requiredString(body, "action");
-    if (!["start", "state", "set", "reset", "finish"].includes(action)) throw new RequestError("Unknown action");
+    if (!["browse", "start", "state", "set", "reset", "finish"].includes(action)) throw new RequestError("Unknown action");
     const result = await serialize(() => execute(action, body));
     send(response, 200, result);
   } catch (error) {
@@ -122,5 +170,5 @@ const server = createServer(async (request, response) => {
 server.listen(port, "127.0.0.1", () => {
   const address = server.address();
   console.log(`Development UI: http://127.0.0.1:${address.port}/`);
-  console.log(`Model: ${modelPath}`);
+  console.log(`Default model: ${defaultModelPath}`);
 });

@@ -190,8 +190,12 @@ pnpm check        # typecheck, lint, test and build
 ### Development UI
 
 Run `pnpm dev:ui` and open `http://127.0.0.1:3000/`. It starts the desk fixture by default;
-to use another model, run `pnpm dev:ui path/to/model.yaml`. Set `CONFX_DEV_PORT` to change
-the port and `CONFX_STORE` to change the session store (default: `.confx/`).
+enter a different model file path or use **Choose file**, then click **New session** to switch
+models. The chooser browses the server's filesystem. Relative paths are resolved from the
+server's working directory. Expand **Model YAML at session start** to
+inspect the loaded source. To change the initial model, run `pnpm dev:ui path/to/model.yaml`.
+Set `CONFX_DEV_PORT` to change the port and `CONFX_STORE` to change the session store
+(default: `.confx/`).
 
 The standalone [`dev-ui/`](dev-ui/) is a localhost-only testing tool, not a production HTTP
 API. It uses model IDs instead of localized labels and starts a new session when the page loads.

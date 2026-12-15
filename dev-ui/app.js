@@ -13,7 +13,7 @@ function element(tag, text, className) {
 async function command(action, fields = {}) {
   if (busy) return;
   busy = true;
-  document.querySelectorAll("button, input, select").forEach((control) => { control.disabled = true; });
+  document.querySelectorAll("main button, main input, main select").forEach((control) => { control.disabled = true; });
   message.textContent = "";
   message.className = "";
   try {
@@ -24,15 +24,20 @@ async function command(action, fields = {}) {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : JSON.stringify(data.error));
-    current = data;
+    current = { ...data, model: action === "start" ? data.model : current.model };
+    if (action === "start") $("#model-path").value = current.model.path;
     render();
     if (data.notices.length) message.textContent = `Notices: ${JSON.stringify(data.notices)}`;
     else if (action === "finish" && data.state.status !== "finished") message.textContent = "Finish refused: resolve the blockers below.";
   } catch (error) {
-    message.textContent = `Request failed: ${error.message}. An operation may have succeeded; refresh the state before retrying.`;
+    message.textContent = action === "start"
+      ? `Could not start session: ${error.message}`
+      : `Request failed: ${error.message}. An operation may have succeeded; refresh the state before retrying.`;
     message.className = "error";
   } finally {
     busy = false;
+    $("#model-path").disabled = false;
+    $("#choose-model").disabled = false;
     if (current) render();
     else $("#new-session").disabled = false;
   }
@@ -40,6 +45,55 @@ async function command(action, fields = {}) {
 
 function update(id, value) {
   return command("set", { sessionId: current.state.sessionId, id, value });
+}
+
+let browseRequest = 0;
+let browseParent = null;
+async function browseDirectory(fields) {
+  const request = ++browseRequest;
+  const list = $("#browse-list");
+  const status = $("#browse-status");
+  status.className = "";
+  status.textContent = "Loading directory...";
+  $("#browse-up").disabled = true;
+  list.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+  try {
+    const response = await fetch("/api", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "browse", ...fields }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : JSON.stringify(data.error));
+    if (request !== browseRequest) return;
+    browseParent = data.parent;
+    $("#browse-directory").textContent = data.directory;
+    list.replaceChildren(...data.entries.map((entry) => {
+      const description = entry.type === "directory" ? "Directory" : entry.type === "file" ? "File" : "Unavailable";
+      const button = element("button", `${description}: ${entry.name}${entry.error ? ` (${entry.error})` : ""}`);
+      button.type = "button";
+      button.disabled = entry.type === "unavailable";
+      button.dataset.unavailable = String(button.disabled);
+      button.addEventListener("click", () => {
+        if (entry.type === "directory") browseDirectory({ directory: entry.path });
+        else {
+          $("#model-path").value = entry.path;
+          $("#file-chooser").close();
+        }
+      });
+      return button;
+    }));
+    status.textContent = data.entries.length ? "" : "No directories or YAML files.";
+  } catch (error) {
+    if (request !== browseRequest) return;
+    status.textContent = `Could not browse: ${error.message}`;
+    status.className = "error";
+  } finally {
+    if (request === browseRequest) {
+      $("#browse-up").disabled = browseParent === null;
+      list.querySelectorAll("button").forEach((button) => { button.disabled = button.dataset.unavailable === "true"; });
+    }
+  }
 }
 
 function renderParameter(variable) {
@@ -153,9 +207,18 @@ function render() {
   }
   $("#finish").disabled = state.status === "finished";
   $("#raw").textContent = JSON.stringify({ state, result }, null, 2);
+  $("#loaded-model-path").textContent = current.model.path;
+  $("#model-text").textContent = current.model.text;
 }
 
-$("#new-session").addEventListener("click", () => command("start"));
+$("#new-session").addEventListener("click", () => command("start", { modelPath: $("#model-path").value.trim() }));
+$("#choose-model").addEventListener("click", () => {
+  $("#file-chooser").showModal();
+  browseDirectory(current ? { modelPath: current.model.path } : {});
+});
+$("#browse-up").addEventListener("click", () => browseDirectory({ directory: browseParent }));
+$("#browse-cancel").addEventListener("click", () => $("#file-chooser").close());
+$("#file-chooser").addEventListener("close", () => { browseRequest++; });
 $("#refresh").addEventListener("click", () => command("state", { sessionId: current.state.sessionId }));
 $("#finish").addEventListener("click", () => command("finish", { sessionId: current.state.sessionId }));
 command("start");
