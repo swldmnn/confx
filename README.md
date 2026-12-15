@@ -199,6 +199,8 @@ Set `CONFX_DEV_PORT` to change the port and `CONFX_STORE` to change the session 
 
 The standalone [`dev-ui/`](dev-ui/) is a localhost-only testing tool, not a production HTTP
 API. It uses model IDs instead of localized labels and starts a new session when the page loads.
+Parameters are grouped by model section; unavailable parameters are muted but can still be reset.
+Finish is enabled only when the session can be finished. The light/dark switch persists per browser.
 Its server serializes its own requests; other processes accessing the same store do not share
 that protection. Rebuild and restart it after engine changes.
 

@@ -3,6 +3,23 @@ const message = $("#message");
 let current;
 let busy = false;
 
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  $("#theme-toggle").setAttribute("aria-label", label);
+  $("#theme-toggle").title = label;
+  document.querySelectorAll("[data-theme-icon]").forEach((icon) => {
+    icon.toggleAttribute("hidden", icon.dataset.themeIcon === theme);
+  });
+}
+
+setTheme(localStorage.getItem("confx-dev-theme") === "light" ? "light" : "dark");
+$("#theme-toggle").addEventListener("click", () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  setTheme(theme);
+  localStorage.setItem("confx-dev-theme", theme);
+});
+
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -13,7 +30,7 @@ function element(tag, text, className) {
 async function command(action, fields = {}) {
   if (busy) return;
   busy = true;
-  document.querySelectorAll("main button, main input, main select").forEach((control) => { control.disabled = true; });
+  document.querySelectorAll("main button:not(#theme-toggle), main input, main select").forEach((control) => { control.disabled = true; });
   message.textContent = "";
   message.className = "";
   try {
@@ -97,7 +114,7 @@ async function browseDirectory(fields) {
 }
 
 function renderParameter(variable) {
-  const field = element("div", undefined, "field");
+  const field = element("div", undefined, variable.available ? "field" : "field unavailable");
   const label = element("label", `${variable.id}${variable.mandatory ? " *" : ""}`);
   const info = element("small", [
     variable.type,
@@ -173,6 +190,18 @@ function renderParameter(variable) {
   return field;
 }
 
+function renderSection(section, variables) {
+  const fields = section.variables
+    .map((id) => variables[id])
+    .filter((variable) => variable?.kind === "parameter")
+    .map(renderParameter);
+  const children = section.children.map((child) => renderSection(child, variables)).filter(Boolean);
+  if (!fields.length && !children.length) return null;
+  const group = element("div", undefined, "parameter-group");
+  group.append(element("h3", section.id), ...fields, ...children);
+  return group;
+}
+
 function render() {
   const { state, result } = current;
   $("#session").hidden = false;
@@ -180,7 +209,9 @@ function render() {
   $("#refresh").disabled = false;
   $("#session-info").textContent = `Session ${state.sessionId} · ${state.status} · model ${state.model ?? "unnamed"} ${state.modelVersion}`;
   const parameters = $("#parameters");
-  parameters.replaceChildren(...Object.values(state.variables).filter((variable) => variable.kind === "parameter").map(renderParameter));
+  const ungrouped = Object.values(state.variables).filter((variable) => variable.kind === "parameter" && variable.section === null);
+  const groups = state.sections.map((section) => renderSection(section, state.variables)).filter(Boolean);
+  parameters.replaceChildren(...ungrouped.map(renderParameter), ...groups);
   const resultNode = $("#result");
   resultNode.replaceChildren();
   const table = element("table");
@@ -205,7 +236,7 @@ function render() {
     if (entries.length) diagnostics.append(element("pre", JSON.stringify(entries, null, 2)));
     else diagnostics.append(element("p", "None"));
   }
-  $("#finish").disabled = state.status === "finished";
+  $("#finish").disabled = state.status === "finished" || !state.completion.canFinish;
   $("#raw").textContent = JSON.stringify({ state, result }, null, 2);
   $("#loaded-model-path").textContent = current.model.path;
   $("#model-text").textContent = current.model.text;
