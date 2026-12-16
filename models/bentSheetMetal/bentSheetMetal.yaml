@@ -1,5 +1,5 @@
 schemaVersion: 1
-model: desk
+model: bentSheetMetal
 modelVersion: "1.0"
 defaultLocale: en
 translations: {en: i18n/en.yaml}
