@@ -67,5 +67,6 @@ button:disabled { opacity: .6; }
 .error { color: var(--error); }
 summary { cursor: pointer; }
 pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.table-wrapper { overflow-x: auto; max-height: 50vh; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: .3rem; border-bottom: 1px solid var(--border); }

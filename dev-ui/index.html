@@ -23,7 +23,7 @@
     </header>
     <div class="model-selection">
       <label for="model-path">Model file path</label>
-      <input id="model-path" type="text" placeholder="Path to model.yaml">
+      <input id="model-path" type="text" placeholder="Path to model.yaml" value="models/bentSheetMetal/bentSheetMetal.yaml">
       <button id="new-session" type="button">New session</button>
       <button id="choose-model" type="button">Choose file</button>
       <small>Click New session to load the path. Relative paths are resolved from the server's working directory.</small>
@@ -35,7 +35,7 @@
       <div class="columns">
         <section><h2>Parameters</h2><div id="parameters"></div></section>
         <div>
-          <section><h2>Result items</h2><div id="result"></div></section>
+          <section><h2>Result items</h2><div id="result" class="table-wrapper"></div></section>
           <section>
             <h2>Diagnostics</h2><div id="diagnostics"></div>
             <button id="finish" type="button">Finish session</button>

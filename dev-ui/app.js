@@ -216,11 +216,13 @@ function render() {
   resultNode.replaceChildren();
   const table = element("table");
   const heading = element("tr");
-  for (const name of ["Item", "Status", "Quantity", "Total"]) heading.append(element("th", name));
+  for (const name of ["Item", "Status", "Article", "Quantity", "Price", "Total", "Data"]) heading.append(element("th", name));
   table.append(heading);
   for (const item of result.items) {
     const row = element("tr");
-    for (const value of [item.id, item.status, item.quantity, item.total]) row.append(element("td", value === null ? "—" : String(value)));
+    for (const value of [item.id, item.status, item.article, item.quantity, item.price, item.total, item.data ? JSON.stringify(item.data) : null]) {
+      row.append(element("td", value === null ? "—" : String(value)));
+    }
     table.append(row);
   }
   resultNode.append(table, element("p", `Total: ${result.total === null ? "unknown" : result.total} ${result.currency ?? ""} (${result.status})`));
@@ -242,14 +244,41 @@ function render() {
   $("#model-text").textContent = current.model.text;
 }
 
+function validateModelFile() {
+  const modelPath = $("#model-path").value.trim();
+  if (!modelPath) {
+    $("#new-session").disabled = true;
+    message.textContent = "Select a model file to start a session";
+    message.className = "error";
+    return false;
+  }
+  if (modelPath.endsWith("/") || !modelPath.endsWith(".yaml")) {
+    $("#new-session").disabled = true;
+    message.textContent = "Select a model file to start a session";
+    message.className = "error";
+    return false;
+  }
+  $("#new-session").disabled = false;
+  if (message.textContent === "Select a model file to start a session") {
+    message.textContent = "";
+    message.className = "";
+  }
+  return true;
+}
+
 $("#new-session").addEventListener("click", () => command("start", { modelPath: $("#model-path").value.trim() }));
 $("#choose-model").addEventListener("click", () => {
   $("#file-chooser").showModal();
-  browseDirectory(current ? { modelPath: current.model.path } : {});
+  const modelPath = $("#model-path").value.trim();
+  browseDirectory(modelPath ? { modelPath } : {});
 });
 $("#browse-up").addEventListener("click", () => browseDirectory({ directory: browseParent }));
 $("#browse-cancel").addEventListener("click", () => $("#file-chooser").close());
-$("#file-chooser").addEventListener("close", () => { browseRequest++; });
+$("#file-chooser").addEventListener("close", () => { 
+  browseRequest++; 
+  validateModelFile();
+});
+$("#model-path").addEventListener("change", validateModelFile);
 $("#refresh").addEventListener("click", () => command("state", { sessionId: current.state.sessionId }));
 $("#finish").addEventListener("click", () => command("finish", { sessionId: current.state.sessionId }));
-command("start");
+validateModelFile();
