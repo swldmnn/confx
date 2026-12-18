@@ -30,6 +30,7 @@ variables:
   - {id: ang_b, kind: parameter, type: int, min: 90 , max: 160 ,mandatory: true, section: sec_angles}
 
   - {id: pricePerMm, kind: internal, type: int, default: 2}
+  - {id: resultArticle, kind: internal, type: string, default: ""}  
 
 rules:
   - {id: alu_type_available, target: alu_type.available, expr: 'has(set.material_type) && material_type == "aluminium"'}
@@ -39,8 +40,11 @@ rules:
   - {id: cho_strength_available, target: cho_strength.available, expr: 'has(set.material_type) && material_type == "chopper"'}
   - {id: dim_c_available, target: dim_c.available, expr: 'has(set.shape) && shape == "u_shape"'}
   - {id: ang_b_available, target: ang_b.available, expr: 'has(set.shape) && shape == "u_shape"'}
+  
+  - {id: dim_length_max, target: dim_length.max, expr: 'has(set.material_type) ? (material_type == "aluminium" ? 1977 : material_type == "chopper" ? 1500 : 2000) : 2000'}
+  - {id: result_article, target: resultArticle, expr: 'has(set.material_type) ? (material_type == "aluminium" ? alu_type + "_article" : material_type == "chopper" ? cho_type + "_article" : "") : ""'}
 
 pricing: {currency: EUR, pricePrecision: 2}
 
 items:
-  - {id: result, article: 'material_type == "aluminium" ? alu_type + "_article" : cho_type + "_article"', price: 'double(dim_length) * double(pricePerMm)'}
+  - {id: result, article: resultArticle, price: 'double(dim_length) * double(pricePerMm)'}
