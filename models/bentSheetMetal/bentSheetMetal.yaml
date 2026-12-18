@@ -29,8 +29,8 @@ variables:
   - {id: ang_a, kind: parameter, type: int, min: 90 , max: 160 ,mandatory: true, section: sec_angles}
   - {id: ang_b, kind: parameter, type: int, min: 90 , max: 160 ,mandatory: true, section: sec_angles}
 
-  - {id: pricePerMm, kind: internal, type: int}
-  - {id: resultArticle, kind: internal, type: string}  
+  - {id: pricePerMm, kind: internal, type: int, default: 2}
+  - {id: resultArticle, kind: internal, type: string, default: ""}  
 
 rules:
   - {id: alu_type_available, target: alu_type.available, when: 'has(set.material_type)', expr: 'material_type == "aluminium"'}
@@ -41,13 +41,16 @@ rules:
   - {id: dim_c_available, target: dim_c.available, when: 'has(set.shape)', expr: 'shape == "u_shape"'}
   - {id: ang_b_available, target: ang_b.available, when: 'has(set.shape)', expr: 'shape == "u_shape"'}
   
-  - {id: dim_length_max_aluminium, target: dim_length.max, when: 'has(set.material_type) && material_type == "aluminium"', expr: '1977'}
-  - {id: dim_length_max_chopper, target: dim_length.max, when: 'has(set.material_type) && material_type == "chopper"', expr: '1500'}
+  - {id: dim_a_max_aluminium, target: dim_a.max, when: 'has(set.measuring_side) && measuring_side == "outside"', expr: '1977'}
+  - {id: dim_a_max_chopper, target: dim_a.max, when: 'has(set.measuring_side) && measuring_side == "inside"', expr: '1976'}
 
-  - {id: pricePerMm_aluminium, target: pricePerMm, when: 'has(set.material_type) && material_type == "aluminium"', expr: '2'}
-  - {id: pricePerMm_chopper, target: pricePerMm, when: 'has(set.material_type) && material_type == "chopper"', expr: '3'}
-  
-  - {id: result_article_aluminium, target: resultArticle, when: 'has(set.material_type) && material_type == "aluminium"', expr: 'alu_type + "_article"'}
+  - {id: dim_b_max_aluminium, target: dim_b.max, when: 'has(set.measuring_side) && measuring_side == "outside"', expr: '1977'}
+  - {id: dim_b_max_chopper, target: dim_b.max, when: 'has(set.measuring_side) && measuring_side == "inside"', expr: '1976'}
+
+  - {id: dim_c_max_aluminium, target: dim_c.max, when: 'has(set.measuring_side) && measuring_side == "outside"', expr: '1977'}
+  - {id: dim_c_max_chopper, target: dim_c.max, when: 'has(set.measuring_side) && measuring_side == "inside"', expr: '1976'}
+
+  - {id: result_article, target: resultArticle, when: 'has(set.material_type) && material_type == "aluminium"', expr: 'alu_type + "_article"'}
   - {id: result_article_chopper, target: resultArticle, when: 'has(set.material_type) && material_type == "chopper"', expr: 'cho_type + "_article"'}
 
 pricing: {currency: EUR, pricePrecision: 2}
