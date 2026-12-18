@@ -220,7 +220,7 @@ function render() {
   table.append(heading);
   for (const item of result.items) {
     const row = element("tr");
-    for (const value of [item.id, item.status, item.article, item.quantity, item.price, item.total, item.data ? JSON.stringify(item.data) : null]) {
+    for (const value of [item.id, item.status, item.article, item.quantity, item.unitPrice, item.total, item.data ? JSON.stringify(item.data) : null]) {
       row.append(element("td", value === null ? "—" : String(value)));
     }
     table.append(row);
