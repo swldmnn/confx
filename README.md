@@ -46,7 +46,7 @@ Text files are validated separately from model logic. State and results contain 
 
 ## A model at a glance
 
-A minimal desk (the full example is in [`specs/CORE_SPEC.md` §11.1](specs/CORE_SPEC.md) and in `tests/golden/core/desk/`):
+A minimal desk (the full example is in [`specs/CORE_SPEC.md` §10.1](specs/CORE_SPEC.md) and in `tests/golden/core/desk/`):
 
 ```yaml
 schemaVersion: 1

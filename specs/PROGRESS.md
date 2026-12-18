@@ -27,16 +27,19 @@ Verified desk result:
 
 | Area | State |
 |---|---|
-| WP 0 project setup and golden harness | Complete |
+| WP 0 project setup and initial golden harness | Complete; harness refactor open |
 | WP 1 model schema, loader and hashing | Complete for M1 |
 | WP 2 CEL environment and library gates | Complete |
 | WP 3 dependency graph and variable evaluation | Complete for M1 |
 | WP 4 constraints, taint and conflicts | Complete for M1 |
 | WP 6 items, result formatting and completion blockers | Complete for M1 |
 | WP 7 model validation | Complete for M1 models without tables |
+| WP 5 translations/localization | Translation parsing and validation implemented; output localization open |
+| WP 7a tables | Partial core schema and typed CEL support; end-to-end data flow open |
 | WP 8 JSON-backed session foundation | Complete for M1 |
-| WP 9 session commands | Start, set, reset, state, next, lines and finish |
+| WP 9 session commands | Start, set, reset, state, next, lines and finish; derive/diffs open |
 | WP 10 thin JSON CLI | M1 commands complete |
+| WP 11 model reference documentation | Partial: README overview exists; full field reference open |
 
 ### Working code
 
@@ -105,9 +108,35 @@ Verified desk result:
 - User-facing examples describe the available locale-free APIs and CLI commands
 - Model-file validation returns diagnostics for parsing, schema and semantic failures
 
-## Deferred beyond M1
+## Open and deferred work
 
-Tables, localization, session derivation and diffs are outside M1. Broader golden coverage of deferred features belongs with their implementation.
+- [ ] Refactor the golden test harness to [TEST_HARNESS_SPEC.md](TEST_HARNESS_SPEC.md): use the common suite format for code-maintained and model-maintained tests, rename `op` to `operation`, provide the shared operation registry and generic model resolution, and support configured full-golden/partial assertions plus external model-test execution.
+- [ ] Complete table data loading and validation, session data pinning/refresh, and CLI data options. Core model declarations and typed CEL table bindings exist, but table-backed models are not yet end-to-end.
+- [ ] Implement localized output and locale fallback behavior. Translation file parsing and validation exist.
+- [ ] Implement session derivation and state/result diffs.
+- [ ] Complete the model reference documentation.
+- [ ] Broaden golden coverage as deferred behavior is implemented.
+
+## Work breakdown
+
+This work breakdown was moved from [CORE_SPEC.md](CORE_SPEC.md) to keep implementation planning separate from normative requirements. Statuses below describe the current code, not the original proposed sequence.
+
+0. **Project setup, contracts and golden harness — initial work complete; harness refactor open.** TypeScript/NodeNext package, lint boundary, runtime contracts and the first core golden runner are in place. The follow-up harness work is tracked above and specified in [TEST_HARNESS_SPEC.md](TEST_HARNESS_SPEC.md).
+1. **Model schema, loader and hashing — complete for M1.** Core model schemas, restricted YAML parsing, supplied translation contents and canonical hashes are implemented. Table-data file loading remains open.
+2. **Expression engine — complete.** CEL integration, helpers, numeric checks, unknown/error handling and typed table row bindings are implemented and verified.
+3. **Dependency graph and variable evaluation — complete for M1.** Dependency analysis, selection, effective values, sections and next-open-parameter behavior are implemented.
+4. **Constraints, conflicts, taint and errors — complete for M1.** Constraint evaluation, conflict provenance, taint and relevant-error behavior are implemented.
+5. **Translations and localization — partial.** Translation parsing and validation are implemented; localized output and fallback behavior remain open.
+6. **Items, results and completion — complete for M1.** Conditional items, checked pricing and completion blockers are implemented.
+7. **Model validation — complete for M1 models without tables.** Model parsing, schema and semantic diagnostics are implemented; table data validation is open.
+7a. **Tables — partial.** Model declarations, typed CEL maps and `choicesFrom` support exist. Data loading/validation, session pinning and refresh, data-change tracking and CLI data options remain open.
+8. **Session foundations — complete for M1.** JSON persistence, injected store/model source/clock/id generator, snapshots, version checks and source-change handling are implemented.
+9. **Session API and diffs — partial.** Start, set, reset, state, next, lines and finish are implemented. Derivation and state/result diffs remain open.
+10. **CLI — complete for M1.** The implemented session commands, validation, JSON output and exit-code behavior are covered by CLI tests.
+11. **Documentation — partial.** The README introduces the model and links to examples; a complete model reference, including the model-field matrices, remains open.
+12. **Later enhancements — deferred.** Decimal support, multi-rule combining, dynamic taint, content-addressed table data and session locking are outside the current milestone.
+
+M1 is reached for models without tables: the desk model can be validated, started, configured, priced and finished through the JSON CLI. Tables end-to-end, localization, session derivation and diffs remain beyond M1.
 
 ## Validation
 
