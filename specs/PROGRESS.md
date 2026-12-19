@@ -27,7 +27,7 @@ Verified desk result:
 
 | Area | State |
 |---|---|
-| WP 0 project setup and initial golden harness | Complete; harness refactor open |
+| WP 0 project setup and golden harness | Complete |
 | WP 1 model schema, loader and hashing | Complete for M1 |
 | WP 2 CEL environment and library gates | Complete |
 | WP 3 dependency graph and variable evaluation | Complete for M1 |
@@ -107,10 +107,14 @@ Verified desk result:
 - Unsupported locale options are rejected instead of silently returning untranslated data
 - User-facing examples describe the available locale-free APIs and CLI commands
 - Model-file validation returns diagnostics for parsing, schema and semantic failures
+- Golden suites use the shared `tests.json`/`when.steps`/`thenExpect` format
+- Harness outcome fields use `operation`; failed steps retain stack-bearing error payloads
+- Core and session suites support golden-file expectations and generic model/fixture resolution
+- Inline partial expectations and external model-suite CLI execution are implemented
+- Project scripts provide `test:model` and `test:models` entry points
 
 ## Open and deferred work
 
-- [ ] Refactor the golden test harness to [TEST_HARNESS_SPEC.md](TEST_HARNESS_SPEC.md): use the common suite format for code-maintained and model-maintained tests, rename `op` to `operation`, provide the shared operation registry and generic model resolution, and support configured full-golden/partial assertions plus external model-test execution.
 - [ ] Complete table data loading and validation, session data pinning/refresh, and CLI data options. Core model declarations and typed CEL table bindings exist, but table-backed models are not yet end-to-end.
 - [ ] Implement localized output and locale fallback behavior. Translation file parsing and validation exist.
 - [ ] Implement session derivation and state/result diffs.
@@ -121,7 +125,7 @@ Verified desk result:
 
 This work breakdown was moved from [CORE_SPEC.md](CORE_SPEC.md) to keep implementation planning separate from normative requirements. Statuses below describe the current code, not the original proposed sequence.
 
-0. **Project setup, contracts and golden harness — initial work complete; harness refactor open.** TypeScript/NodeNext package, lint boundary, runtime contracts and the first core golden runner are in place. The follow-up harness work is tracked above and specified in [TEST_HARNESS_SPEC.md](TEST_HARNESS_SPEC.md).
+0. **Project setup, contracts and golden harness — complete.** Shared suite format, operation registry support, generic model resolution, golden-file and inline partial expectations, and external model-suite CLI execution are implemented.
 1. **Model schema, loader and hashing — complete for M1.** Core model schemas, restricted YAML parsing, supplied translation contents and canonical hashes are implemented. Table-data file loading remains open.
 2. **Expression engine — complete.** CEL integration, helpers, numeric checks, unknown/error handling and typed table row bindings are implemented and verified.
 3. **Dependency graph and variable evaluation — complete for M1.** Dependency analysis, selection, effective values, sections and next-open-parameter behavior are implemented.
