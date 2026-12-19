@@ -34,6 +34,8 @@
     "lint": "eslint .",
     "test": "pnpm build && vitest run",
     "test:update": "pnpm build && UPDATE_GOLDEN=1 vitest run",
+    "test:model": "pnpm build && node dist/cli/model-tests.js",
+    "test:models": "pnpm build && node dist/cli/model-tests.js",
     "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "dependencies": {
