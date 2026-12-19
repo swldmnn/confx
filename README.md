@@ -182,7 +182,8 @@ pnpm check        # typecheck, lint, test and build
 | `pnpm typecheck` | TypeScript, no output |
 | `pnpm lint` | ESLint, including the core boundary rule |
 | `pnpm test` | All tests (Vitest) |
-| `pnpm test:update` | Regenerate golden `expected.json` files (`UPDATE_GOLDEN=1`) |
+| `pnpm test:update` | Regenerate `<filename>.golden.json` files (`UPDATE_GOLDEN=1`) |
+| `pnpm test:model [path]` | Run model suites from a model directory or suite file |
 | `pnpm build` | Compile `src/` to `dist/` with type declarations |
 | `pnpm check` | All of the above |
 | `pnpm dev:ui` | Build and start the local development UI |
@@ -239,18 +240,19 @@ patches/                  pnpm patches for dependencies
 
 ## Testing
 
-**Golden-file tests** are the main test type. Each case is a folder:
+**Golden-file tests** are the main test type. A suite file is JSON:
 
 ```
 tests/golden/core/<case>/
-  model.yaml, i18n/*.yaml, data.json …   fixture files, passed to the core as strings
-  steps.json                             ordered operations, e.g. [{"op": "evaluate", "args": {...}}]
-  expected.json                          generated output, reviewed in the diff
+  model.yaml, i18n/*.yaml, data.json …   fixture and model files
+  <suite-name>.json                      named cases and ordered operations
+  <suite-name>.golden.json               generated output, reviewed in the diff
 ```
 
-- The harness runs each step, records `{op, ok, value}` or `{op, ok: false, error}`, and compares with `expected.json`.
+- For `<filename>.json`, the golden file is `<filename>.golden.json` in the same folder. Multiple suite files may share a folder.
+- The harness runs each step, records `{operation, ok, value}` or `{operation, ok: false, error}`, and compares with the suite golden file.
 - Output is JSON with sorted keys. Values JSON can't represent exactly (`bigint`, `-0`, `NaN`, `Infinity`, `undefined`) are tagged, e.g. `{"$bigint": "42"}`, so they never match by accident.
-- Generate or update expectations with `pnpm test:update`, then **review the diff**. Never edit `expected.json` by hand. A case without `expected.json` fails unless you run the update.
+- Generate or update expectations with `pnpm test:update`, then **review the diff**. Never edit a `.golden.json` file by hand. A missing golden file fails unless you run the update.
 - New operations are registered in `tests/golden/core/core.golden.test.ts`. Session cases use isolated stores and injected clock/id behavior.
 
 Other suites cover library pinning (`tests/cel/`), contract schemas, lint boundaries, and CLI argument parsing and exit codes.

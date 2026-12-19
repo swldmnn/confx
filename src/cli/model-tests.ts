@@ -102,7 +102,7 @@ function suiteFiles(input: string): string[] {
   const absolute = resolve(input);
   if (!existsSync(absolute)) throw new Error(`Test path does not exist: ${absolute}`);
   if (statSync(absolute).isFile()) {
-    if (!absolute.endsWith("tests.json")) throw new Error(`Expected a tests.json suite file: ${absolute}`);
+    if (!absolute.endsWith(".json") || absolute.endsWith(".golden.json")) throw new Error(`Expected a JSON suite file: ${absolute}`);
     return [absolute];
   }
   const found: string[] = [];
@@ -110,7 +110,7 @@ function suiteFiles(input: string): string[] {
     for (const entry of readdirSync(dir).sort()) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) walk(path);
-      else if (entry === "tests.json") found.push(path);
+      else if (entry.endsWith(".json") && !entry.endsWith(".golden.json")) found.push(path);
     }
   };
   const directTests = join(absolute, "tests");
@@ -198,7 +198,7 @@ function parseSuite(suiteFile: string): TestCase[] {
   });
 }
 
-async function runCase(suiteFile: string, testCase: TestCase, updateGolden: boolean): Promise<void> {
+async function runCase(suiteFile: string, testCase: TestCase, suiteCaseCount: number, updateGolden: boolean): Promise<void> {
   const modelPath = resolveModel(suiteFile, testCase.model);
   const fixture = readFixture(suiteFile, modelPath);
   const outcomes: unknown[] = [];
@@ -215,16 +215,38 @@ async function runCase(suiteFile: string, testCase: TestCase, updateGolden: bool
   }
   const expectation = testCase.thenExpect as Record<string, unknown>;
   if (expectation.fromGoldenFile === true) {
-    const suiteDir = dirname(suiteFile);
-    const nested = join(suiteDir, testCase.name, "expected.json");
-    const expectedPath = existsSync(nested) ? nested : join(suiteDir, "expected.json");
+    const expectedPath = `${suiteFile.slice(0, -".json".length)}.golden.json`;
     const actual = toGolden(outcomes);
     if (updateGolden) {
-      writeFileSync(expectedPath, actual);
+      if (suiteCaseCount > 1) {
+        let current: Record<string, unknown> = {};
+        if (existsSync(expectedPath)) {
+          const parsed = JSON.parse(readFileSync(expectedPath, "utf8")) as unknown;
+          if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+            throw new Error(`${suiteFile}: malformed multi-case golden file "${expectedPath}"`);
+          }
+          current = parsed as Record<string, unknown>;
+        }
+        current[testCase.name] = encode(outcomes);
+        writeFileSync(expectedPath, `${JSON.stringify(current, null, 2)}\n`);
+      } else {
+        writeFileSync(expectedPath, actual);
+      }
       return;
     }
     if (!existsSync(expectedPath)) throw new Error(`${suiteFile}: test "${testCase.name}" missing golden file "${expectedPath}"`);
-    if (readFileSync(expectedPath, "utf8") !== actual) throw new Error(`${suiteFile}: test "${testCase.name}" golden mismatch at "${expectedPath}"`);
+    const compared = suiteCaseCount > 1
+      ? (() => {
+          const parsed = JSON.parse(readFileSync(expectedPath, "utf8")) as unknown;
+          if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed) || !Object.hasOwn(parsed, testCase.name)) {
+            throw new Error(`${suiteFile}: test "${testCase.name}" missing golden entry in "${expectedPath}"`);
+          }
+          return toGolden((parsed as Record<string, unknown>)[testCase.name]);
+        })()
+      : readFileSync(expectedPath, "utf8");
+    if (compared !== actual) {
+      throw new Error(`${suiteFile}: test "${testCase.name}" golden mismatch at "${expectedPath}"\nExpected:\n${compared}\nActual:\n${actual}`);
+    }
   } else if (Object.hasOwn(expectation, "result")) {
     const actual = outcomes.at(-1) as { ok: boolean; value?: unknown } | undefined;
     if (!actual || !actual.ok) throw new Error(`${suiteFile}: test "${testCase.name}" final step failed`);
@@ -244,10 +266,11 @@ const input = positional[0] ?? ".";
 
 let failed = false;
 for (const file of suiteFiles(input)) {
-  for (const testCase of parseSuite(file)) {
+  const testCases = parseSuite(file);
+  for (const testCase of testCases) {
     if (filter && !testCase.name.includes(filter) && !file.includes(filter)) continue;
     try {
-      await runCase(file, testCase, updateGolden);
+      await runCase(file, testCase, testCases.length, updateGolden);
       process.stdout.write(`PASS ${file} :: ${testCase.name}\n`);
     } catch (error) {
       failed = true;

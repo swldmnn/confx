@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, test } from "vitest";
 
 export const UPDATE_GOLDEN = process.env.UPDATE_GOLDEN === "1";
 
-const RESERVED_FILES = new Set(["tests.json", "steps.json", "expected.json"]);
+const RESERVED_FILES = new Set(["steps.json"]);
 
 /** Fixture files of a case as UTF-8 strings, keyed by POSIX path relative to the case folder. */
 export type Fixture = Readonly<Record<string, string>>;
@@ -66,7 +66,18 @@ export function readFixture(caseDir: string): Fixture {
         continue;
       }
       const rel = relative(caseDir, path).split(sep).join("/");
-      if (!RESERVED_FILES.has(rel)) files[rel] = readFileSync(path, "utf8");
+      if (RESERVED_FILES.has(rel) || rel.endsWith(".golden.json")) continue;
+      const content = readFileSync(path, "utf8");
+      if (rel.endsWith(".json")) {
+        try {
+          const parsed = JSON.parse(content) as unknown;
+          if (parsed !== null && typeof parsed === "object"
+            && Array.isArray((parsed as { tests?: unknown }).tests)) continue;
+        } catch {
+          // Non-suite JSON remains available as fixture data.
+        }
+      }
+      files[rel] = content;
     }
   };
   walk(caseDir);
@@ -118,9 +129,7 @@ export function parseSteps(text: string, caseName: string): Step[] {
     if (step === null || typeof step !== "object") throw new Error(`${caseName}: step ${index} needs an operation`);
     const operation = typeof (step as { operation?: unknown }).operation === "string"
       ? (step as { operation: string }).operation
-      : typeof (step as { op?: unknown }).op === "string"
-        ? (step as { op: string }).op
-        : undefined;
+      : undefined;
     if (!operation) {
       throw new Error(`${caseName}: step ${index} needs a string "operation"`);
     }
@@ -301,22 +310,45 @@ export function assertInlineExpectation(suiteFile: string, caseName: string, exp
   }
 }
 
-export function expectedGoldenPath(suiteFile: string, suiteDir: string, caseName: string): string {
-  const nested = join(suiteDir, caseName, "expected.json");
-  if (existsSync(nested)) return nested;
-  return join(suiteDir, "expected.json");
+export function goldenFilePath(suiteFile: string): string {
+  if (!suiteFile.endsWith(".json")) throw new Error(`${suiteFile}: suite file must end in ".json"`);
+  if (suiteFile.endsWith(".golden.json")) throw new Error(`${suiteFile}: golden files cannot be suite files`);
+  return `${suiteFile.slice(0, -".json".length)}.golden.json`;
 }
 
-export function assertGoldenExpectation(suiteFile: string, suiteDir: string, caseName: string, outcomes: StepOutcome[]): void {
-  const path = expectedGoldenPath(suiteFile, suiteDir, caseName);
+export function assertGoldenExpectation(suiteFile: string, caseName: string, outcomes: StepOutcome[], suiteCaseCount = 1): void {
+  const path = goldenFilePath(suiteFile);
   const actual = toGolden(outcomes);
   if (UPDATE_GOLDEN) {
+    if (suiteCaseCount > 1) {
+      let current: Record<string, unknown> = {};
+      if (existsSync(path)) {
+        const parsed = JSON.parse(readFileSync(path, "utf8")) as unknown;
+        if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error(`${suiteFile}: malformed multi-case golden file "${path}"`);
+        }
+        current = parsed as Record<string, unknown>;
+      }
+      current[caseName] = encode(outcomes);
+      writeFileSync(path, `${JSON.stringify(current, null, 2)}\n`);
+      return;
+    }
     writeFileSync(path, actual);
     return;
   }
   if (!existsSync(path)) throw new Error(`${suiteFile}: test "${caseName}" missing golden file "${path}", run with UPDATE_GOLDEN=1 and review the diff`);
-  if (actual !== readFileSync(path, "utf8")) {
-    throw new Error(`${suiteFile}: test "${caseName}" golden mismatch at "${path}"`);
+  let compared: string;
+  if (suiteCaseCount > 1) {
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as unknown;
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed) || !Object.hasOwn(parsed, caseName)) {
+      throw new Error(`${suiteFile}: test "${caseName}" missing golden entry in "${path}"`);
+    }
+    compared = toGolden((parsed as Record<string, unknown>)[caseName]);
+  } else {
+    compared = readFileSync(path, "utf8");
+  }
+  if (actual !== compared) {
+    throw new Error(`${suiteFile}: test "${caseName}" golden mismatch at "${path}"\nExpected:\n${compared}Actual:\n${actual}`);
   }
 }
 export function defineGoldenSuite<Ctx>(title: string, suite: Suite<Ctx>): void {
@@ -338,14 +370,15 @@ export function defineGoldenSuite<Ctx>(title: string, suite: Suite<Ctx>): void {
     for (const entry of readdirSync(dir).sort()) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) findSuiteFiles(path);
-      else if (entry === "tests.json") suiteFiles.push(path);
+      else if (entry.endsWith(".json") && !entry.endsWith(".golden.json")) suiteFiles.push(path);
     }
   };
   findSuiteFiles(suite.dir);
   if (suiteFiles.length > 0) {
     describe(title, () => {
       for (const suiteFile of suiteFiles) {
-        for (const testCase of readSuite(suiteFile)) {
+        const suiteCases = readSuite(suiteFile);
+        for (const testCase of suiteCases) {
           test(testCase.name, async () => {
             validateExpectation(testCase.thenExpect, suite.expectationStrategy ?? "golden", suiteFile, testCase.name);
             const modelPath = resolveModelPath(suiteFile, testCase.model);
@@ -353,7 +386,7 @@ export function defineGoldenSuite<Ctx>(title: string, suite: Suite<Ctx>): void {
             const outcomes = await runCase({ ...selectedSuite, suiteFile }, testCase.name, testCase.when.steps, fixture);
             const strategy = suite.expectationStrategy ?? "golden";
             if (strategy === "golden") {
-              assertGoldenExpectation(suiteFile, dirname(suiteFile), testCase.name, outcomes);
+              assertGoldenExpectation(suiteFile, testCase.name, outcomes, suiteCases.length);
             } else {
               assertInlineExpectation(suiteFile, testCase.name, testCase.thenExpect, outcomes);
             }
@@ -363,22 +396,7 @@ export function defineGoldenSuite<Ctx>(title: string, suite: Suite<Ctx>): void {
     });
     return;
   }
-  const cases = listCases(suite.dir);
   describe(title, () => {
-    if (cases.length === 0) test.skip("no cases", () => {});
-    for (const name of cases) {
-      test(name, async () => {
-        const actual = toGolden(await runCase(selectedSuite, name));
-        const expectedPath = join(suite.dir, name, "expected.json");
-        if (UPDATE_GOLDEN) {
-          writeFileSync(expectedPath, actual);
-          return;
-        }
-        if (!existsSync(expectedPath)) {
-          throw new Error(`${name}: missing expected.json, run with UPDATE_GOLDEN=1 and review the diff`);
-        }
-        expect(actual).toBe(readFileSync(expectedPath, "utf8"));
-      });
-    }
+    test.skip("no suite files", () => {});
   });
 }

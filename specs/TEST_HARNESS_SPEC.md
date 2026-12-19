@@ -24,7 +24,8 @@ runner configuration, not separate test formats.
 
 ### 2.1 Test suite file
 
-A suite file is JSON with a `tests` array:
+A suite file is `<filename>.json` containing a `tests` array. Its golden file,
+when used, is `<filename>.golden.json` in the same directory:
 
 ```json
 {
@@ -80,8 +81,13 @@ The test case format and execution path remain the same for all suites.
 
 - **Golden-file strategy:** `thenExpect` is
   `{ "fromGoldenFile": true }`. Compare all recorded step outcomes against the
-  separate `expected.json` file for the suite/case. This supports verbose,
-  complete snapshots.
+  suite's separate golden file. For a suite file `<filename>.json`, the golden
+  file is `<filename>.golden.json` in the same directory. This supports verbose,
+  complete snapshots and allows multiple suite files in one folder.
+  - If the suite has one test case, the golden file contains that case's outcome
+    array.
+  - If the suite has multiple test cases, the golden file contains an object keyed
+    by test name, with each value containing that case's outcome array.
 - **Inline partial strategy:** `thenExpect.result` contains the expected value
   from the final step. Compare it by recursive partial-object matching:
   specified object properties must match; unspecified properties are ignored.
@@ -150,14 +156,14 @@ outcomes are useful.
 tests/golden/
 ├── core/
 │   └── <case>/
-│       ├── tests.json
-│       ├── expected.json
+│       ├── <suite-name>.json
+│       ├── <suite-name>.golden.json
 │       ├── model.yaml
 │       └── i18n/
 └── sessions/
     └── <case>/
-        ├── tests.json
-        └── expected.json
+        ├── <suite-name>.json
+        └── <suite-name>.golden.json
 ```
 
 ### 4.3 Model-maintained test layout
@@ -216,8 +222,8 @@ Golden serialization must be deterministic:
 - Include full error stack information in failed outcomes.
 
 Golden updates must be explicit, for example through `UPDATE_GOLDEN=1`. Normal
-test runs must never silently rewrite expected files. Updated files must be
-reviewable as ordinary source diffs.
+test runs must never silently rewrite golden files. Updated `<filename>.golden.json`
+files must be reviewable as ordinary source diffs.
 
 ## 7. Running Suites
 

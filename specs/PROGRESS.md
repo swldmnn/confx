@@ -107,7 +107,8 @@ Verified desk result:
 - Unsupported locale options are rejected instead of silently returning untranslated data
 - User-facing examples describe the available locale-free APIs and CLI commands
 - Model-file validation returns diagnostics for parsing, schema and semantic failures
-- Golden suites use the shared `tests.json`/`when.steps`/`thenExpect` format
+- Golden suites use the shared `<filename>.json`/`when.steps`/`thenExpect` format
+- Suite and golden filenames use `<filename>.json` and `<filename>.golden.json`
 - Harness outcome fields use `operation`; failed steps retain stack-bearing error payloads
 - Core and session suites support golden-file expectations and generic model/fixture resolution
 - Inline partial expectations and external model-suite CLI execution are implemented
