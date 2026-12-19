@@ -1,4 +1,4 @@
-# confX
+# <img src="assets/confx_logo.svg" alt="confX" width="160">
 
 confX is a generic, embeddable evaluation engine for **configurable products** (CPQ: configure, price, quote).
 
