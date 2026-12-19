@@ -22,6 +22,7 @@ const files = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
+  "/assets/confx_logo.svg": ["../assets/confx_logo.svg", "image/svg+xml"],
 };
 
 let pending = Promise.resolve();

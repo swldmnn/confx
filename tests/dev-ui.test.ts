@@ -74,6 +74,19 @@ describe("development UI server", () => {
     expect(response.status).toBe(403);
   });
 
+  test("serves the logo referenced by the header", async () => {
+    const page = await fetch(origin);
+    const html = await page.text();
+    expect(html).toContain('src="/assets/confx_logo.svg"');
+    expect(html).toContain("<h1>development UI</h1>");
+    expect(html).not.toContain("Local testing only");
+
+    const logo = await fetch(`${origin}/assets/confx_logo.svg`);
+    expect(logo.status).toBe(200);
+    expect(logo.headers.get("content-type")).toBe("image/svg+xml");
+    expect(await logo.text()).toBe(await readFile("assets/confx_logo.svg", "utf8"));
+  });
+
   test("selects a model and returns the exact loaded YAML", async () => {
     const desk = await api({ action: "start" });
     const deskPath = join(process.cwd(), "tests/golden/core/desk/model.yaml");
