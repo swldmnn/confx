@@ -54,6 +54,10 @@ h3 { font-size: 1rem; margin: 1rem 0 .3rem; }
 .model-selection small { flex-basis: 100%; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 1rem; }
 section, details, dialog, .session-summary { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
+section, details, .session-summary {
+  border-color: transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(to top right, #bf00ff, lime) border-box;
+}
 .session-summary { display: flex; align-items: center; gap: 1rem; }
 #session-info { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 #refresh { margin-left: auto; flex-shrink: 0; }
