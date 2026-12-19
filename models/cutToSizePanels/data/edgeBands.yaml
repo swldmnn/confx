@@ -1,0 +1,2 @@
+- {articleId: "EDGE-OAK", pricePerMeter: 2.5, available: true}
+- {articleId: "EDGE-MDF", pricePerMeter: 1.8, available: false}

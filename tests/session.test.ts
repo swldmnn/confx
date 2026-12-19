@@ -24,6 +24,55 @@ afterEach(async () => {
 });
 
 describe("minimal session API", () => {
+  test("configures and prices panel edge banding from table data", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-edge-band-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(process.cwd(), "models/cutToSizePanels/cutToSizePanels.yaml");
+    const id = (await startSession(modelPath, { storeDir })).data.sessionId;
+
+    await setParameter(id, "product", "PNL-OAK-19", { storeDir });
+    await setParameter(id, "length", 1000, { storeDir });
+    await setParameter(id, "width", 500, { storeDir });
+    await setParameter(id, "quantity", 2, { storeDir });
+    expect((await getOrderLines(id, { storeDir })).data.items.map((item) => item.id)).toEqual(["panel", "cutting"]);
+
+    const enabled = await setParameter(id, "edgeBanding", true, { storeDir });
+    expect(enabled.data.variables.bandedSides?.available).toBe(true);
+    expect(enabled.data.completion.canFinish).toBe(false);
+    await setParameter(id, "bandedSides", ["front", "left"], { storeDir });
+    const result = (await getOrderLines(id, { storeDir })).data;
+    expect(result.items.find((item) => item.id === "edgeBand")).toMatchObject({
+      article: "EDGE-OAK", quantity: 2, unitPrice: 3.75, total: 7.5,
+    });
+    expect(result.total).toBe(64.5);
+
+    await setParameter(id, "bandedSides", ["front", "back", "left", "right"], { storeDir });
+    expect((await getOrderLines(id, { storeDir })).data.items.find((item) => item.id === "edgeBand"))
+      .toMatchObject({ unitPrice: 7.5, total: 15 });
+
+    const switched = await setParameter(id, "product", "4711-00", { storeDir });
+    expect(switched.data.variables.edgeBanding?.available).toBe(false);
+    expect(switched.data.conflicts).toContainEqual(expect.objectContaining({ variable: "edgeBanding", kind: "unavailable" }));
+    expect((await getOrderLines(id, { storeDir })).data.items.map((item) => item.id)).not.toContain("edgeBand");
+
+    const overridePath = join(storeDir, "edgeBands.yaml");
+    await writeFile(overridePath, '- {articleId: "EDGE-OAK", pricePerMeter: 10.0, available: false}\n');
+    const unavailable = await startSession(modelPath, {
+      storeDir, dataFiles: { edgeBands: overridePath }, initialValues: { product: "PNL-OAK-19" },
+    });
+    expect(unavailable.data.state.variables.edgeBanding?.available).toBe(false);
+    await writeFile(overridePath, '- {articleId: "EDGE-OAK", pricePerMeter: 10.0, available: true}\n');
+    const repriced = await startSession(modelPath, {
+      storeDir,
+      dataFiles: { edgeBands: overridePath },
+      initialValues: { product: "PNL-OAK-19", length: 1000, width: 500, quantity: 2, edgeBanding: true, bandedSides: ["front", "left"] },
+    });
+    expect((await getOrderLines(repriced.data.sessionId, { storeDir })).data).toMatchObject({
+      total: 87,
+      items: expect.arrayContaining([expect.objectContaining({ id: "edgeBand", unitPrice: 15, total: 30 })]),
+    });
+  });
+
   test("loads, pins and refreshes table data", async () => {
     const storeDir = await mkdtemp(join(tmpdir(), "confx-table-"));
     temporaryDirs.push(storeDir);

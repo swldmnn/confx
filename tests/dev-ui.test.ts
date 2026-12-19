@@ -42,7 +42,7 @@ type Reply = {
   state: {
     sessionId: string;
     status: string;
-    variables: Record<string, { value: unknown; max: number | null }>;
+    variables: Record<string, { value: unknown; max: number | null; choices?: { id: string; label?: string; available: boolean }[] }>;
     conflicts: { variable: string; kind: string }[];
     completion: { canFinish: boolean; blockers: unknown[] };
   };
@@ -106,6 +106,16 @@ describe("development UI server", () => {
     expect(missing.status).toBe(400);
     expect(await missing.json()).toMatchObject({ error: { code: "model_not_found" } });
     expect((await api({ action: "state", sessionId: selected.state.sessionId })).state.variables.gate).toBeDefined();
+  });
+
+  test("loads table-backed model choices", async () => {
+    const modelPath = join(process.cwd(), "models/cutToSizePanels/cutToSizePanels.yaml");
+    const started = await api({ action: "start", modelPath });
+    expect(started.state.variables.product?.choices).toEqual([
+      expect.objectContaining({ id: "PNL-OAK-19", label: "Oak veneer 19 mm", available: true }),
+      expect.objectContaining({ id: "PNL-MDF-19", label: "MDF 19 mm", available: false }),
+      expect.objectContaining({ id: "4711-00", label: "Birch plywood 18 mm", available: true }),
+    ]);
   });
 
   test("browses directories and YAML files, and reports invalid directories", async () => {

@@ -17,6 +17,31 @@ function cli(...args: string[]): { status: number | null; body: Record<string, u
 }
 
 describe("CLI", () => {
+  test("runs panel operator tests with table data and reports invalid data", async () => {
+    const runner = join(process.cwd(), "dist/cli/model-tests.js");
+    const model = join(process.cwd(), "models/cutToSizePanels/cutToSizePanels.yaml");
+    const passed = spawnSync(process.execPath, [runner, "models/cutToSizePanels"], { encoding: "utf8" });
+    expect(passed.status).toBe(0);
+    expect(passed.stdout).toContain("complete configuration with edge banding produces priced items");
+    expect(passed.stdout).toContain("edge_banding_available: edge band out of stock");
+
+    const dir = await mkdtemp(join(tmpdir(), "confx-model-test-"));
+    temporaryDirs.push(dir);
+    const suite = join(dir, "invalid.json");
+    await writeFile(suite, JSON.stringify({
+      tests: [{
+        name: "invalid table data",
+        model,
+        when: { steps: [{ operation: "evaluate", args: { data: { products: [], edgeBands: [{ articleId: "x" }] } } }] },
+        thenExpect: { result: {} },
+      }],
+    }));
+    const failed = spawnSync(process.execPath, [runner, suite], { encoding: "utf8" });
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain("data_invalid");
+    expect(failed.stderr).toContain("missing_column");
+  });
+
   test("accepts table data overrides", async () => {
     const dir = await mkdtemp(join(tmpdir(), "confx-cli-table-"));
     temporaryDirs.push(dir);

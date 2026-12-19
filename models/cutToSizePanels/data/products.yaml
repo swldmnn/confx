@@ -1,0 +1,3 @@
+- {articleId: "PNL-OAK-19", basePrice: 48.0, availableQuantity: 12, label: "Oak veneer 19 mm", maxLength: 2800, maxWidth: 2070, edgeBandingApplicable: true, edgeBandId: "EDGE-OAK"}
+- {articleId: "PNL-MDF-19", basePrice: 21.5, availableQuantity: 0, label: "MDF 19 mm", maxLength: 2800, maxWidth: 2070, edgeBandingApplicable: true, edgeBandId: "EDGE-MDF"}
+- {articleId: "4711-00", basePrice: 35.9, availableQuantity: 3, label: "Birch plywood 18 mm", maxLength: 2500, maxWidth: 1250, edgeBandingApplicable: false, edgeBandId: ""}

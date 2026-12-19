@@ -82,6 +82,8 @@ What happens:
 
 Expressions use strict CEL typing: `int` and `float` don't mix without explicit conversion (`double(width)`).
 
+The [cut-to-size panels example](models/cutToSizePanels/cutToSizePanels.yaml) loads products and edge-band prices from tables. For applicable panels, edge banding can be selected per side: front and back follow the panel length; left and right follow its width. The matching edge-band article and availability come from the table data.
+
 ## Evaluation in brief
 
 The normative rules are in [`specs/CORE_SPEC.md` §3–4](specs/CORE_SPEC.md). The essentials:
@@ -256,6 +258,10 @@ tests/golden/core/<case>/
 - New operations are registered in `tests/golden/core/core.golden.test.ts`. Session cases use isolated stores and injected clock/id behavior.
 
 Other suites cover library pinning (`tests/cel/`), contract schemas, lint boundaries, and CLI argument parsing and exit codes.
+
+Model-maintained suites run with `pnpm test:model models/cutToSizePanels`. For table-backed models,
+pass `data: {tableId: [rows...]}` in the `evaluate`, `buildResult` or `nextOpenParameter` step's
+`args`; supplied rows are validated against the model. The runner does not load table `source` files.
 
 ## Documentation
 

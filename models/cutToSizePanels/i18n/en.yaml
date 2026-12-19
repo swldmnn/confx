@@ -1,0 +1,16 @@
+material_group.name: Material
+dimensions.name: Dimensions
+product.name: Panel
+edgeBanding.name: Edge banding
+bandedSides.name: Banded sides
+bandedSides.choices.front: Front
+bandedSides.choices.back: Back
+bandedSides.choices.left: Left
+bandedSides.choices.right: Right
+length.name: Length (mm)
+width.name: Width (mm)
+quantity.name: Quantity
+area.name: Area per panel (m²)
+panel.name: Panel, cut to size
+cutting.name: Cutting service
+edgeBand.name: Edge banding

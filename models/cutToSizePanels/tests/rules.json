@@ -1,0 +1,162 @@
+{
+  "tests": [
+    {
+      "name": "area_calc: dimensions in millimetres produce square metres",
+      "when": {"steps": [{"operation": "evaluate", "args": {"inputs": {"length": 1000, "width": 500}}}]},
+      "thenExpect": {"result": {
+        "variables": {"area": {"value": 0.5, "status": "known"}},
+        "targets": {"area": {"active": "area_calc", "status": "ok"}}
+      }}
+    },
+    {
+      "name": "length_max_product: product determines maximum length",
+      "when": {"steps": [{"operation": "evaluate", "args": {
+        "inputs": {"product": "PNL-OAK-19"},
+        "data": {
+          "products": [{"articleId": "PNL-OAK-19", "basePrice": 48, "availableQuantity": 12, "label": "Oak veneer 19 mm", "maxLength": 2800, "maxWidth": 2070, "edgeBandingApplicable": true, "edgeBandId": "EDGE-OAK"}],
+          "edgeBands": [{"articleId": "EDGE-OAK", "pricePerMeter": 2.5, "available": true}]
+        }
+      }}]},
+      "thenExpect": {"result": {
+        "variables": {"length": {"max": 2800}},
+        "targets": {"length.max": {"active": "length_max_product", "status": "ok"}}
+      }}
+    },
+    {
+      "name": "width_max_product: product determines maximum width",
+      "when": {"steps": [{"operation": "evaluate", "args": {
+        "inputs": {"product": "4711-00"},
+        "data": {
+          "products": [{"articleId": "4711-00", "basePrice": 35.9, "availableQuantity": 3, "label": "Birch plywood 18 mm", "maxLength": 2500, "maxWidth": 1250, "edgeBandingApplicable": false, "edgeBandId": ""}],
+          "edgeBands": []
+        }
+      }}]},
+      "thenExpect": {"result": {
+        "variables": {"width": {"max": 1250}},
+        "targets": {"width.max": {"active": "width_max_product", "status": "ok"}}
+      }}
+    },
+    {
+      "name": "quantity_max_stock: stock limits quantity",
+      "when": {"steps": [{"operation": "evaluate", "args": {
+        "inputs": {"product": "PNL-OAK-19"},
+        "data": {
+          "products": [{"articleId": "PNL-OAK-19", "basePrice": 48, "availableQuantity": 12, "label": "Oak veneer 19 mm", "maxLength": 2800, "maxWidth": 2070, "edgeBandingApplicable": true, "edgeBandId": "EDGE-OAK"}],
+          "edgeBands": [{"articleId": "EDGE-OAK", "pricePerMeter": 2.5, "available": true}]
+        }
+      }}]},
+      "thenExpect": {"result": {
+        "variables": {"quantity": {"max": 12}},
+        "targets": {"quantity.max": {"active": "quantity_max_stock", "status": "ok"}}
+      }}
+    },
+    {
+      "name": "quantity_max_stock: zero stock does not set a maximum",
+      "when": {"steps": [{"operation": "evaluate", "args": {
+        "inputs": {"product": "PNL-MDF-19"},
+        "data": {
+          "products": [{"articleId": "PNL-MDF-19", "basePrice": 21.5, "availableQuantity": 0, "label": "MDF 19 mm", "maxLength": 2800, "maxWidth": 2070, "edgeBandingApplicable": true, "edgeBandId": "EDGE-MDF"}],
+          "edgeBands": [{"articleId": "EDGE-MDF", "pricePerMeter": 1.8, "available": false}]
+        }
+      }}]},
+      "thenExpect": {"result": {
+        "variables": {"quantity": {"max": null}},
+        "targets": {"quantity.max": {"active": null, "status": "ok"}}
+      }}
+    },
+    {
+      "name": "edge_banding_available: applicable panel with available edge band",
+      "when": {"steps": [{"operation": "evaluate", "args": {
+        "inputs": {"product": "PNL-OAK-19"},
+        "data": {
+          "products": [{"articleId": "PNL-OAK-19", "basePrice": 48, "availableQuantity": 12, "label": "Oak veneer 19 mm", "maxLength": 2800, "maxWidth": 2070, "edgeBandingApplicable": true, "edgeBandId": "EDGE-OAK"}],
+          "edgeBands": [{"articleId": "EDGE-OAK", "pricePerMeter": 2.5, "available": true}]
+        }
+      }}]},
+      "thenExpect": {"result": {
+        "variables": {"edgeBanding": {"available": true}},
+        "targets": {"edgeBanding.available": {"active": "edge_banding_available", "status": "ok"}}
+      }}
+    },
+    {
+      "name": "edge_banding_available: inapplicable panel",
+      "when": {"steps": [{"operation": "evaluate", "args": {
+        "inputs": {"product": "4711-00"},
+        "data": {
+          "products": [{"articleId": "4711-00", "basePrice": 35.9, "availableQuantity": 3, "label": "Birch plywood 18 mm", "maxLength": 2500, "maxWidth": 1250, "edgeBandingApplicable": false, "edgeBandId": ""}],
+          "edgeBands": []
+        }
+      }}]},
+      "thenExpect": {"result": {"variables": {"edgeBanding": {"available": false}}}}
+    },
+    {
+      "name": "edge_banding_available: edge band out of stock",
+      "when": {"steps": [{"operation": "evaluate", "args": {
+        "inputs": {"product": "PNL-OAK-19"},
+        "data": {
+          "products": [{"articleId": "PNL-OAK-19", "basePrice": 48, "availableQuantity": 12, "label": "Oak veneer 19 mm", "maxLength": 2800, "maxWidth": 2070, "edgeBandingApplicable": true, "edgeBandId": "EDGE-OAK"}],
+          "edgeBands": [{"articleId": "EDGE-OAK", "pricePerMeter": 2.5, "available": false}]
+        }
+      }}]},
+      "thenExpect": {"result": {"variables": {"edgeBanding": {"available": false}}}}
+    },
+    {
+      "name": "banded_sides_available: enabling edge banding enables side selection",
+      "when": {"steps": [{"operation": "evaluate", "args": {
+        "inputs": {"product": "PNL-OAK-19", "edgeBanding": true},
+        "data": {
+          "products": [{"articleId": "PNL-OAK-19", "basePrice": 48, "availableQuantity": 12, "label": "Oak veneer 19 mm", "maxLength": 2800, "maxWidth": 2070, "edgeBandingApplicable": true, "edgeBandId": "EDGE-OAK"}],
+          "edgeBands": [{"articleId": "EDGE-OAK", "pricePerMeter": 2.5, "available": true}]
+        }
+      }}]},
+      "thenExpect": {"result": {
+        "variables": {"bandedSides": {"available": true, "mandatory": true}},
+        "targets": {"bandedSides.available": {"active": "banded_sides_available", "status": "ok"}}
+      }}
+    },
+    {
+      "name": "banded_sides_available: disabled edge banding hides side selection",
+      "when": {"steps": [{"operation": "evaluate", "args": {
+        "inputs": {"product": "PNL-OAK-19", "edgeBanding": false},
+        "data": {
+          "products": [{"articleId": "PNL-OAK-19", "basePrice": 48, "availableQuantity": 12, "label": "Oak veneer 19 mm", "maxLength": 2800, "maxWidth": 2070, "edgeBandingApplicable": true, "edgeBandId": "EDGE-OAK"}],
+          "edgeBands": [{"articleId": "EDGE-OAK", "pricePerMeter": 2.5, "available": true}]
+        }
+      }}]},
+      "thenExpect": {"result": {"variables": {"bandedSides": {"available": false}}}}
+    },
+    {
+      "name": "complete configuration with edge banding can finish",
+      "when": {"steps": [{"operation": "evaluate", "args": {
+        "inputs": {"product": "PNL-OAK-19", "length": 1000, "width": 500, "quantity": 2, "edgeBanding": true, "bandedSides": ["front", "left"]},
+        "data": {
+          "products": [{"articleId": "PNL-OAK-19", "basePrice": 48, "availableQuantity": 12, "label": "Oak veneer 19 mm", "maxLength": 2800, "maxWidth": 2070, "edgeBandingApplicable": true, "edgeBandId": "EDGE-OAK"}],
+          "edgeBands": [{"articleId": "EDGE-OAK", "pricePerMeter": 2.5, "available": true}]
+        }
+      }}]},
+      "thenExpect": {"result": {"completion": {"canFinish": true, "blockers": []}}}
+    },
+    {
+      "name": "complete configuration with edge banding produces priced items",
+      "when": {"steps": [{"operation": "buildResult", "args": {
+        "inputs": {"product": "PNL-OAK-19", "length": 1000, "width": 500, "quantity": 2, "edgeBanding": true, "bandedSides": ["front", "left"]},
+        "data": {
+          "products": [{"articleId": "PNL-OAK-19", "basePrice": 48, "availableQuantity": 12, "label": "Oak veneer 19 mm", "maxLength": 2800, "maxWidth": 2070, "edgeBandingApplicable": true, "edgeBandId": "EDGE-OAK"}],
+          "edgeBands": [{"articleId": "EDGE-OAK", "pricePerMeter": 2.5, "available": true}]
+        }
+      }}]},
+      "thenExpect": {"result": {
+        "status": "provisional",
+        "currency": "EUR",
+        "items": [
+          {"id": "panel", "status": "ok", "article": "PNL-OAK-19", "quantity": 2, "unitPrice": 24, "total": 48, "data": {"label": "Oak veneer 19 mm"}},
+          {"id": "cutting", "status": "ok", "article": "SRV-CUT", "quantity": 2, "unitPrice": 4.5, "total": 9, "data": {}},
+          {"id": "edgeBand", "status": "ok", "article": "EDGE-OAK", "quantity": 2, "unitPrice": 3.75, "total": 7.5, "data": {}}
+        ],
+        "total": 64.5,
+        "conflicts": [],
+        "errors": []
+      }}
+    }
+  ]
+}

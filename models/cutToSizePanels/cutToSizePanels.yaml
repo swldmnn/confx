@@ -1,0 +1,64 @@
+schemaVersion: 1
+model: cutToSizePanels
+modelVersion: "1.0"
+defaultLocale: en
+translations: {en: i18n/en.yaml, de: i18n/de.yaml}
+
+tables:
+  - id: products
+    key: articleId
+    columns:
+      - {id: basePrice, type: float}
+      - {id: availableQuantity, type: int}
+      - {id: label, type: string}
+      - {id: maxLength, type: int}
+      - {id: maxWidth, type: int}
+      - {id: edgeBandingApplicable, type: bool}
+      - {id: edgeBandId, type: string}
+    source: data/products.yaml
+  - id: edgeBands
+    key: articleId
+    columns:
+      - {id: pricePerMeter, type: float}
+      - {id: available, type: bool}
+    source: data/edgeBands.yaml
+
+sections:
+  - {id: material_group}
+  - {id: dimensions}
+
+variables:
+  - {id: product, kind: parameter, type: choice, mandatory: true, section: material_group,
+     choicesFrom: {table: products, when: 'row.availableQuantity > 0', textColumn: label}}
+  - {id: length, kind: parameter, type: int, min: 100, max: 3000, mandatory: true, section: dimensions}
+  - {id: width, kind: parameter, type: int, min: 100, max: 2000, mandatory: true, section: dimensions}
+  - {id: edgeBanding, kind: parameter, type: bool, default: false, section: material_group}
+  - {id: bandedSides, kind: parameter, type: choice, multiple: true, mandatory: true, section: dimensions,
+     choices: [{id: front}, {id: back}, {id: left}, {id: right}]}
+  - {id: quantity, kind: parameter, type: int, min: 1, default: 1}
+  - {id: area, kind: output, type: float, precision: 3, section: dimensions}
+  - {id: cutFee, kind: internal, type: float, default: 4.5}
+
+rules:
+  - {id: area_calc, target: area, expr: 'double(length) * double(width) / 1000000.0'}
+  - {id: length_max_product, target: length.max, expr: 'products[product].maxLength'}
+  - {id: width_max_product, target: width.max, expr: 'products[product].maxWidth'}
+  - {id: quantity_max_stock, target: quantity.max, when: 'products[product].availableQuantity > 0',
+     expr: 'products[product].availableQuantity'}
+  - {id: edge_banding_available, target: edgeBanding.available,
+     expr: 'has(set.product) && product in products && products[product].edgeBandingApplicable && products[product].edgeBandId in edgeBands && edgeBands[products[product].edgeBandId].available'}
+  - {id: banded_sides_available, target: bandedSides.available,
+     expr: 'has(set.edgeBanding) && edgeBanding'}
+
+pricing: {currency: EUR, pricePrecision: 2}
+
+items:
+  - {id: panel, article: product, quantity: quantity,
+     price: 'products[product].basePrice * area',
+     data: {label: 'products[product].label'}}
+  - {id: cutting, article: '"SRV-CUT"', quantity: quantity, price: cutFee}
+  - id: edgeBand
+    when: 'has(set.edgeBanding) && edgeBanding'
+    article: 'products[product].edgeBandId'
+    quantity: quantity
+    price: '(double(length) * (("front" in bandedSides ? 1.0 : 0.0) + ("back" in bandedSides ? 1.0 : 0.0)) + double(width) * (("left" in bandedSides ? 1.0 : 0.0) + ("right" in bandedSides ? 1.0 : 0.0))) / 1000.0 * edgeBands[products[product].edgeBandId].pricePerMeter'

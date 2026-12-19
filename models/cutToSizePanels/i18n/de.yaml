@@ -1,0 +1,16 @@
+material_group.name: Material
+dimensions.name: Abmessungen
+product.name: Platte
+edgeBanding.name: Kantenumleimung
+bandedSides.name: Umleimte Seiten
+bandedSides.choices.front: Vorne
+bandedSides.choices.back: Hinten
+bandedSides.choices.left: Links
+bandedSides.choices.right: Rechts
+length.name: Länge (mm)
+width.name: Breite (mm)
+quantity.name: Anzahl
+area.name: Fläche je Platte (m²)
+panel.name: Platte, auf Maß geschnitten
+cutting.name: Zuschnitt
+edgeBand.name: Kantenumleimung

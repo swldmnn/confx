@@ -13,7 +13,9 @@ import {
   hashModel,
   loadModel,
   nextOpenParameter,
+  validateTableData,
   validateModel,
+  type Model,
 } from "../core/index.js";
 
 interface Step {
@@ -36,13 +38,33 @@ const operations = new Map<string, Operation>([
   ["loadModel", (_args, fixture) => loadModelText(fixture)],
   ["validateModel", (_args, fixture) => validateModel(loadModelText(fixture))],
   ["hashModel", (_args, fixture) => hashModel(fixture["model.yaml"] ?? "", translations(fixture))],
-  ["evaluate", (args, fixture) => State.parse(evaluate(loadModelText(fixture), (args.inputs as Record<string, unknown>) ?? {}).state)],
-  ["buildResult", (args, fixture) => Result.parse(buildResult(loadModelText(fixture),
-    evaluate(loadModelText(fixture), (args.inputs as Record<string, unknown>) ?? {}), "provisional"))],
-  ["nextOpenParameter", (args, fixture) => nextOpenParameter(loadModelText(fixture),
-    evaluate(loadModelText(fixture), (args.inputs as Record<string, unknown>) ?? {}),
-    { includeOptional: Boolean(args.includeOptional) })],
+  ["evaluate", (args, fixture) => {
+    const model = loadModelText(fixture);
+    return State.parse(evaluate(model, (args.inputs as Record<string, unknown>) ?? {}, tableData(args, model)).state);
+  }],
+  ["buildResult", (args, fixture) => {
+    const model = loadModelText(fixture);
+    return Result.parse(buildResult(model, evaluate(model, (args.inputs as Record<string, unknown>) ?? {}, tableData(args, model)), "provisional"));
+  }],
+  ["nextOpenParameter", (args, fixture) => {
+    const model = loadModelText(fixture);
+    return nextOpenParameter(model,
+      evaluate(model, (args.inputs as Record<string, unknown>) ?? {}, tableData(args, model)),
+      { includeOptional: Boolean(args.includeOptional) });
+  }],
 ]);
+
+function tableData(args: Record<string, unknown>, model: Model): Record<string, unknown[]> {
+  if (args.data === undefined) return {};
+  if (args.data === null || typeof args.data !== "object" || Array.isArray(args.data)
+    || Object.values(args.data).some((rows) => !Array.isArray(rows))) {
+    throw new Error("data must be an object mapping table ids to row arrays");
+  }
+  const data = Object.fromEntries(Object.entries(args.data).map(([id, rows]) => [id, rows as unknown[]]));
+  const issues = validateTableData(model, data);
+  if (issues.length) throw new ConfxError("data_invalid", "Invalid table data", { issues });
+  return data;
+}
 
 function translations(fixture: Readonly<Record<string, string>>): Record<string, string> {
   const result: Record<string, string> = {};
@@ -248,8 +270,10 @@ async function runCase(suiteFile: string, testCase: TestCase, suiteCaseCount: nu
       throw new Error(`${suiteFile}: test "${testCase.name}" golden mismatch at "${expectedPath}"\nExpected:\n${compared}\nActual:\n${actual}`);
     }
   } else if (Object.hasOwn(expectation, "result")) {
-    const actual = outcomes.at(-1) as { ok: boolean; value?: unknown } | undefined;
-    if (!actual || !actual.ok) throw new Error(`${suiteFile}: test "${testCase.name}" final step failed`);
+    const actual = outcomes.at(-1) as { ok: boolean; value?: unknown; error?: unknown } | undefined;
+    if (!actual || !actual.ok) {
+      throw new Error(`${suiteFile}: test "${testCase.name}" final step failed${actual ? `: ${JSON.stringify(actual.error)}` : ": no steps"}`);
+    }
     if (!partialMatch(actual.value, expectation.result)) throw new Error(`${suiteFile}: test "${testCase.name}" inline expectation mismatch`);
   } else {
     throw new Error(`${suiteFile}: test "${testCase.name}" has malformed expectation`);
@@ -261,7 +285,7 @@ const updateGolden = argv.includes("--update-golden") || process.env.UPDATE_GOLD
 const filterIndex = argv.indexOf("--filter");
 const filter = filterIndex >= 0 ? argv[filterIndex + 1] : undefined;
 const positional = argv.filter((arg, index) => arg !== "--update-golden"
-  && arg !== "--filter" && index !== filterIndex + 1);
+  && arg !== "--filter" && (filterIndex < 0 || index !== filterIndex + 1));
 const input = positional[0] ?? ".";
 
 let failed = false;
