@@ -1,0 +1,713 @@
+{
+  "tests": [
+    {
+      "name": "alu_type_available: aluminium",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "aluminium"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "alu_type": {
+              "available": true
+            }
+          },
+          "targets": {
+            "alu_type.available": {
+              "active": "alu_type_available"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "alu_type_available: chopper",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "chopper"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "alu_type": {
+              "available": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "alu_strength_available: aluminium",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "aluminium"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "alu_strength": {
+              "available": true
+            }
+          },
+          "targets": {
+            "alu_strength.available": {
+              "active": "alu_strength_available"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "alu_strength_available: chopper",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "chopper"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "alu_strength": {
+              "available": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "alu_vis_available: aluminium",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "aluminium"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "alu_vis": {
+              "available": true
+            }
+          },
+          "targets": {
+            "alu_vis.available": {
+              "active": "alu_vis_available"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "alu_vis_available: chopper",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "chopper"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "alu_vis": {
+              "available": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "cho_type_available: chopper",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "chopper"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "cho_type": {
+              "available": true
+            }
+          },
+          "targets": {
+            "cho_type.available": {
+              "active": "cho_type_available"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "cho_type_available: aluminium",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "aluminium"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "cho_type": {
+              "available": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "cho_strength_available: chopper",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "chopper"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "cho_strength": {
+              "available": true
+            }
+          },
+          "targets": {
+            "cho_strength.available": {
+              "active": "cho_strength_available"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "cho_strength_available: aluminium",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "aluminium"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "cho_strength": {
+              "available": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dim_c_available: U-shape",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "shape": "u_shape"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "dim_c": {
+              "available": true
+            }
+          },
+          "targets": {
+            "dim_c.available": {
+              "active": "dim_c_available"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dim_c_available: L-shape",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "shape": "l_shape"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "dim_c": {
+              "available": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "ang_b_available: U-shape",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "shape": "u_shape"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "ang_b": {
+              "available": true
+            }
+          },
+          "targets": {
+            "ang_b.available": {
+              "active": "ang_b_available"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "ang_b_available: L-shape",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "shape": "l_shape"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "ang_b": {
+              "available": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dim_a_max_aluminium: outside",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "measuring_side": "outside"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "dim_a": {
+              "max": 1977
+            }
+          },
+          "targets": {
+            "dim_a.max": {
+              "active": "dim_a_max_aluminium"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dim_a_max_chopper: inside",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "measuring_side": "inside"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "dim_a": {
+              "max": 1976
+            }
+          },
+          "targets": {
+            "dim_a.max": {
+              "active": "dim_a_max_chopper"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dim_b_max_aluminium: outside",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "measuring_side": "outside"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "dim_b": {
+              "max": 1977
+            }
+          },
+          "targets": {
+            "dim_b.max": {
+              "active": "dim_b_max_aluminium"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dim_b_max_chopper: inside",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "measuring_side": "inside"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "dim_b": {
+              "max": 1976
+            }
+          },
+          "targets": {
+            "dim_b.max": {
+              "active": "dim_b_max_chopper"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dim_c_max_aluminium: outside",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "shape": "u_shape",
+                "measuring_side": "outside"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "dim_c": {
+              "max": 1977
+            }
+          },
+          "targets": {
+            "dim_c.max": {
+              "active": "dim_c_max_aluminium"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dim_c_max_chopper: inside",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "shape": "u_shape",
+                "measuring_side": "inside"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "dim_c": {
+              "max": 1976
+            }
+          },
+          "targets": {
+            "dim_c.max": {
+              "active": "dim_c_max_chopper"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "result_article: structured aluminium",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "aluminium",
+                "alu_type": "alu_structured"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "resultArticle": {
+              "value": "alu_structured_article"
+            }
+          },
+          "targets": {
+            "resultArticle": {
+              "active": "result_article"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "result_article: plain aluminium",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "aluminium",
+                "alu_type": "alu_plain"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "resultArticle": {
+              "value": "alu_plain_article"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "result_article_chopper: plain chopper",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "material_type": "chopper",
+                "cho_type": "cho_plain"
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "variables": {
+            "resultArticle": {
+              "value": "cho_plain_article"
+            }
+          },
+          "targets": {
+            "resultArticle": {
+              "active": "result_article_chopper"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Complete U-shaped aluminium configuration can finish",
+      "when": {
+        "steps": [
+          {
+            "operation": "evaluate",
+            "args": {
+              "inputs": {
+                "shape": "u_shape",
+                "material_type": "aluminium",
+                "alu_type": "alu_plain",
+                "alu_strength": "alu_2_5",
+                "alu_vis": "inside",
+                "measuring_side": "inside",
+                "dim_length": 500,
+                "dim_a": 100,
+                "dim_b": 150,
+                "dim_c": 120,
+                "ang_a": 120,
+                "ang_b": 130
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "completion": {
+            "canFinish": true,
+            "blockers": []
+          }
+        }
+      }
+    },
+    {
+      "name": "Complete U-shaped aluminium configuration produces result item",
+      "when": {
+        "steps": [
+          {
+            "operation": "buildResult",
+            "args": {
+              "inputs": {
+                "shape": "u_shape",
+                "material_type": "aluminium",
+                "alu_type": "alu_plain",
+                "alu_strength": "alu_2_5",
+                "alu_vis": "inside",
+                "measuring_side": "inside",
+                "dim_length": 500,
+                "dim_a": 100,
+                "dim_b": 150,
+                "dim_c": 120,
+                "ang_a": 120,
+                "ang_b": 130
+              }
+            }
+          }
+        ]
+      },
+      "thenExpect": {
+        "result": {
+          "currency": "EUR",
+          "items": [
+            {
+              "id": "result",
+              "status": "ok",
+              "article": "alu_plain_article",
+              "nameKey": "result.name",
+              "quantity": 1,
+              "unitPrice": 1000,
+              "total": 1000
+            }
+          ],
+          "total": 1000
+        }
+      }
+    }
+  ]
+}
