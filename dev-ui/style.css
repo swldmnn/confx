@@ -6,6 +6,8 @@
   --background: #101820;
   --surface: #1b2834;
   --border: #394b5a;
+  --gradient-border-start: #9c53b4;
+  --gradient-border-end: #68ae4f;
   --control: #263745;
   --control-border: #526779;
   --hover: #344c5e;
@@ -37,7 +39,7 @@ header {
   --accent: #82bfff;
   display: flex; align-items: center; gap: 1rem;
   padding: .5rem; color: var(--text);
-  background: linear-gradient(to right, #bf00ff, lime) bottom / 100% 1px no-repeat, #101820;
+  background: linear-gradient(to right, var(--gradient-border-start), var(--gradient-border-end)) bottom / 100% 1px no-repeat, #101820;
   border-radius: 4px;
 }
 header .logo { display: block; width: clamp(6rem, 25vw, 9rem); height: auto; }
@@ -56,7 +58,7 @@ h3 { font-size: 1rem; margin: 1rem 0 .3rem; }
 section, details, dialog, .session-summary { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
 section, details, .session-summary {
   border-color: transparent;
-  background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(to top right, #bf00ff, lime) border-box;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(to top right, var(--gradient-border-start), var(--gradient-border-end)) border-box;
 }
 .session-summary { display: flex; align-items: center; gap: 1rem; }
 #session-info { min-width: 0; margin: 0; overflow-wrap: anywhere; }
