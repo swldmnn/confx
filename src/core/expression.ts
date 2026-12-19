@@ -107,6 +107,21 @@ export function tableRowTypeName(tableId: string): string {
   return `${tableId}_Row`;
 }
 
+const tableRowClasses = new WeakMap<Table, new (row: Record<string, unknown>) => Record<string, unknown>>();
+
+export function tableRowClass(table: Table): new (row: Record<string, unknown>) => Record<string, unknown> {
+  const existing = tableRowClasses.get(table);
+  if (existing) return existing;
+  class TableRow {
+    constructor(row: Record<string, unknown>) {
+      Object.assign(this, row);
+    }
+  }
+  const ctor = TableRow as unknown as new (row: Record<string, unknown>) => Record<string, unknown>;
+  tableRowClasses.set(table, ctor);
+  return ctor;
+}
+
 export class ExpressionEnvironment {
   readonly environment: Environment;
 
@@ -146,11 +161,7 @@ export class ExpressionEnvironment {
               : "string";
       }
 
-      class TableRow {
-        constructor(row: Record<string, unknown>) {
-          Object.assign(this, row);
-        }
-      }
+      const TableRow = tableRowClass(table);
       const typeName = tableRowTypeName(table.id);
       environment = environment.registerType(typeName, { ctor: TableRow, fields });
       environment = environment.registerVariable(table.id, `map<string, ${typeName}>`);
@@ -223,11 +234,7 @@ export function tableContext(tables: readonly Table[], data: Record<string, unkn
   const context: Record<string, unknown> = {};
   for (const table of tables) {
     const rows = data[table.id] ?? [];
-    const rowClass = class TableRow {
-      constructor(row: Record<string, unknown>) {
-        Object.assign(this, row);
-      }
-    };
+    const rowClass = tableRowClass(table);
     const map = new Map<string, InstanceType<typeof rowClass>>();
     for (const rowValue of rows) {
       if (rowValue === null || typeof rowValue !== "object" || Array.isArray(rowValue)) continue;

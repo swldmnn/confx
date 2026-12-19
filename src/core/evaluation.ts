@@ -1,6 +1,6 @@
 import type { Blocker, Conflict, EvalError, SectionState, TargetState, VariableState, Warning } from "./contracts/index.js";
 import type { Result, ResultPosition, ResultStatus } from "./contracts/state.js";
-import { createExpressionEnvironment, roundHalfAwayFromZero, type ExpressionOutcome } from "./expression.js";
+import { createExpressionEnvironment, roundHalfAwayFromZero, tableRowClass, type ExpressionOutcome } from "./expression.js";
 import type { Model, Rule, Variable } from "./model.js";
 
 export interface DependencyGraph {
@@ -369,6 +369,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
     for (const table of model.tables ?? []) {
       const rows = data[table.id] ?? [];
       const map = new Map<string, Record<string, unknown>>();
+      const Row = tableRowClass(table);
       for (const row of rows) {
         if (!row || typeof row !== "object" || Array.isArray(row)) continue;
         const record = row as Record<string, unknown>;
@@ -379,7 +380,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
         for (const column of table.columns) {
           if (column.type === "int" && typeof record[column.id] === "number") converted[column.id] = BigInt(record[column.id] as number);
         }
-        map.set(key, converted);
+        map.set(key, new Row(converted));
       }
       result[table.id] = map;
     }
@@ -715,6 +716,58 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
   }
 
   for (const variable of model.variables) {
+    if (variable.kind !== "parameter" || variable.choicesFrom === undefined) continue;
+    const table = model.tables?.find((candidate) => candidate.id === variable.choicesFrom!.table);
+    if (!table) continue;
+    const rows = data[table.id] ?? [];
+    const Row = tableRowClass(table);
+    const choices: Array<{ id: string; nameKey: string | null; label?: string; available: boolean }> = [];
+    let filterStatus: "ok" | "undecided" | "error" = "ok";
+    const target = `${variable.id}.choices`;
+    for (const rowValue of rows) {
+      if (!rowValue || typeof rowValue !== "object" || Array.isArray(rowValue)) continue;
+      const record = rowValue as Record<string, unknown>;
+      const key = record[table.key];
+      if (typeof key !== "string") continue;
+      const converted: Record<string, unknown> = { ...record };
+      for (const column of table.columns) {
+        if (column.type === "int" && typeof record[column.id] === "number") {
+          converted[column.id] = BigInt(record[column.id] as number);
+        }
+      }
+      let available = true;
+      if (variable.choicesFrom.when !== undefined) {
+        const outcome = expressionEnv.evaluate(variable.choicesFrom.when, { ...context(), row: new Row(converted) });
+        if (outcome.status === "error") {
+          filterStatus = "error";
+          errors.push({
+            target,
+            ruleId: null,
+            message: `Table choice filter failed for row ${key}: ${outcome.error.message}`,
+          });
+        } else if (outcome.status === "unknown") {
+          if (filterStatus === "ok") filterStatus = "undecided";
+        } else if (typeof outcome.value === "boolean") {
+          available = outcome.value;
+        } else {
+          filterStatus = "error";
+          errors.push({ target, ruleId: null, message: `Table choice filter must evaluate to bool for row ${key}` });
+        }
+      }
+      const textColumn = variable.choicesFrom.textColumn;
+      const label = textColumn && typeof record[textColumn] === "string" ? record[textColumn] : undefined;
+      choices.push({ id: key, nameKey: null, ...(label === undefined ? {} : { label }), available });
+    }
+    variables[variable.id]!.choices = choices;
+    targets[target] = { rules: [], active: null, status: filterStatus };
+    if (choices.length === 0 || !choices.some((choice) => choice.available)) {
+      if (variable.mandatory && variables[variable.id]!.available && variables[variable.id]!.status === "unset") {
+        warnings.push({ variable: variable.id, kind: "no_available_choice" });
+      }
+    }
+  }
+
+  for (const variable of model.variables) {
     if (variable.kind !== "parameter" || !Object.prototype.hasOwnProperty.call(inputs, variable.id)) continue;
     const state = variables[variable.id];
     if (!state?.available || state.status !== "known") continue;
@@ -757,7 +810,7 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
       }
     }
 
-    if (variable.type === "choice" && variable.choices) {
+    if (variable.type === "choice" && (variable.choices || variable.choicesFrom)) {
       const selected = variable.multiple
         ? (Array.isArray(value) ? value : [])
         : (typeof value === "string" ? [value] : []);
@@ -773,7 +826,9 @@ export function evaluate(model: Model, inputs: Record<string, unknown>, data: Re
             root: true,
           }, null);
         } else if (!choice.available) {
-          const target = `${variable.id}.choices.${choiceId}.available`;
+          const target = variable.choicesFrom
+            ? `${variable.id}.choices`
+            : `${variable.id}.choices.${choiceId}.available`;
           addConflict({
             variable: variable.id,
             choice: variable.multiple ? choiceId : null,

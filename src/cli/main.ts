@@ -49,8 +49,9 @@ function showHelp(command?: string): void {
   if (!help) usage(`Unknown command: ${command}`);
   const sessionOptions = !["validate", "start"].includes(command)
     ? "  --session <id>           Session ID (required)\n  --store <dir>            Session store directory\n  --model <path>           Change the model source of an unfinished session\n  --force                  Accept compatible model or engine changes"
-    : undefined;
-  const options = [help.options, sessionOptions, "  --help                   Show this help"].filter(Boolean).join("\n");
+    : "  --store <dir>            Session store directory";
+  const tableOptions = "  --data <table>=<file>     Override table data (repeatable)\n  --refresh-data           Reload pinned table data";
+  const options = [help.options, sessionOptions, tableOptions, "  --help                   Show this help"].filter(Boolean).join("\n");
   process.stdout.write(`Usage: confx ${help.usage}\n\n${help.description}\n\nOptions:\n${options}\n${help.details ? `\n${help.details}\n` : ""}`);
 }
 
@@ -61,6 +62,22 @@ function takeOption(args: string[], name: string): { args: string[]; value: stri
   const value = args[index + 1] ?? null;
   if (value === null || value.startsWith("--")) usage(`${name} requires a value`);
   return { args: args.filter((_, current) => current !== index && current !== index + 1), value };
+}
+
+function takeRepeatOption(args: string[], name: string): { args: string[]; values: string[] } {
+  const values: string[] = [];
+  const remaining: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === name) {
+      const value = args[index + 1];
+      if (value === undefined || value.startsWith("--")) usage(`${name} requires a value`);
+      values.push(value);
+      index += 1;
+    } else {
+      remaining.push(args[index]!);
+    }
+  }
+  return { args: remaining, values };
 }
 
 function usage(message: string): never {
@@ -105,7 +122,24 @@ async function run(): Promise<void> {
   const modelOption = takeOption(args, "--model");
   args = modelOption.args;
   const modelPath = modelOption.value;
-  const sessionOptions = { storeDir, force, ...(modelPath === null ? {} : { modelPath }) };
+  const dataOption = takeRepeatOption(args, "--data");
+  args = dataOption.args;
+  const dataFiles: Record<string, string> = {};
+  for (const entry of dataOption.values) {
+    const separator = entry.indexOf("=");
+    if (separator <= 0 || separator === entry.length - 1) usage("--data requires <table>=<file>");
+    const table = entry.slice(0, separator);
+    if (Object.prototype.hasOwnProperty.call(dataFiles, table)) usage("--data may only be supplied once per table");
+    dataFiles[table] = entry.slice(separator + 1);
+  }
+  const refreshData = args.includes("--refresh-data");
+  if (args.filter((arg) => arg === "--refresh-data").length > 1) usage("--refresh-data may only be supplied once");
+  args = args.filter((arg) => arg !== "--refresh-data");
+  const tableOptions = {
+    ...(Object.keys(dataFiles).length ? { dataFiles } : {}),
+    ...(refreshData ? { refreshData: true } : {}),
+  };
+  const sessionOptions = { storeDir, force, ...tableOptions, ...(modelPath === null ? {} : { modelPath }) };
 
   const sessionOption = takeOption(args, "--session");
   args = sessionOption.args;
@@ -133,7 +167,7 @@ async function run(): Promise<void> {
       }
       initialValues = parsed as Record<string, Value>;
     }
-    writeSuccess(await startSession(modelPath, { storeDir, ...(initialValues === undefined ? {} : { initialValues }) }));
+    writeSuccess(await startSession(modelPath, { storeDir, ...tableOptions, ...(initialValues === undefined ? {} : { initialValues }) }));
     return;
   }
 
@@ -142,7 +176,7 @@ async function run(): Promise<void> {
     if (args.length !== 1 || args[0]?.startsWith("--")) usage("validate requires a model path");
     const modelPath = args[0]!;
     if (force || modelOption.value !== null || sessionId !== null) usage("Invalid option for validate");
-    const response = await validateModelFile(modelPath);
+    const response = await validateModelFile(modelPath, tableOptions);
     writeSuccess(response);
     if (!response.data.valid) process.exitCode = 2;
     return;

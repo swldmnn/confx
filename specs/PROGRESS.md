@@ -35,7 +35,7 @@ Verified desk result:
 | WP 6 items, result formatting and completion blockers | Complete for M1 |
 | WP 7 model validation | Complete for M1 models without tables |
 | WP 5 translations/localization | Translation parsing and validation implemented; output localization open |
-| WP 7a tables | Partial core schema and typed CEL support; end-to-end data flow open |
+| WP 7a tables | Complete for loading, validation, choicesFrom, pinning and refresh |
 | WP 8 JSON-backed session foundation | Complete for M1 |
 | WP 9 session commands | Start, set, reset, state, next, lines and finish; derive/diffs open |
 | WP 10 thin JSON CLI | M1 commands complete |
@@ -116,7 +116,7 @@ Verified desk result:
 
 ## Open and deferred work
 
-- [ ] Complete table data loading and validation, session data pinning/refresh, and CLI data options. Core model declarations and typed CEL table bindings exist, but table-backed models are not yet end-to-end.
+- [ ] Implement session derivation and state/result diffs.
 - [ ] Implement localized output and locale fallback behavior. Translation file parsing and validation exist.
 - [ ] Implement session derivation and state/result diffs.
 - [ ] Complete the model reference documentation.
@@ -134,7 +134,7 @@ This work breakdown was moved from [CORE_SPEC.md](CORE_SPEC.md) to keep implemen
 5. **Translations and localization — partial.** Translation parsing and validation are implemented; localized output and fallback behavior remain open.
 6. **Items, results and completion — complete for M1.** Conditional items, checked pricing and completion blockers are implemented.
 7. **Model validation — complete for M1 models without tables.** Model parsing, schema and semantic diagnostics are implemented; table data validation is open.
-7a. **Tables — partial.** Model declarations, typed CEL maps and `choicesFrom` support exist. Data loading/validation, session pinning and refresh, data-change tracking and CLI data options remain open.
+7a. **Tables — complete for loading and session refresh.** Model declarations, typed CEL maps, `choicesFrom`, strict data validation, session pinning, refresh notices/audits, snapshots and CLI data options are implemented.
 8. **Session foundations — complete for M1.** JSON persistence, injected store/model source/clock/id generator, snapshots, version checks and source-change handling are implemented.
 9. **Session API and diffs — partial.** Start, set, reset, state, next, lines and finish are implemented. Derivation and state/result diffs remain open.
 10. **CLI — complete for M1.** The implemented session commands, validation, JSON output and exit-code behavior are covered by CLI tests.

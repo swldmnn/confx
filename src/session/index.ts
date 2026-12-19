@@ -4,6 +4,7 @@ export * from "../core/index.js";
 import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { parseDocument, visit } from "yaml";
 import {
   ConfxError,
   buildResult,
@@ -33,6 +34,10 @@ import {
   type ValidationDiagnostic,
   type JsonValue,
   type WrongValueReason,
+  type DataIdentity,
+  type DataChange,
+  hashTableData,
+  validateTableData,
 } from "../core/index.js";
 
 type SessionSnapshot = {
@@ -50,7 +55,9 @@ type SessionSnapshot = {
   acceptedChanges: AcceptedChange[];
   sourceChanges: SourceChange[];
   derivedFrom: DerivedFrom;
-  dataChanges: [];
+  data: Record<string, unknown[]>;
+  dataIdentity: DataIdentity | null;
+  dataChanges: DataChange[];
 };
 
 export type StoredSession = {
@@ -77,6 +84,9 @@ export type StoredSession = {
   snapshot?: SessionSnapshot;
   snapshotState?: SessionState | null;
   snapshotResult?: Result | null;
+  data?: Record<string, unknown[]>;
+  dataIdentity?: DataIdentity | null;
+  dataChanges?: DataChange[];
 };
 
 export interface SessionStore {
@@ -89,10 +99,20 @@ export interface ModelSource {
   load(source: ModelReference): Promise<{ modelText: string; translations: Record<string, string> }>;
 }
 
+export interface DataSource {
+  load(model: Model, context: { sessionId: string; reason: "start" | "refresh" | "derive" }): Promise<{
+    tables: Record<string, unknown[]>;
+    dataVersion: string | null;
+  }>;
+}
+
 export interface StoreOptions {
   storeDir?: string;
   store?: SessionStore;
   modelSource?: ModelSource;
+  dataSource?: DataSource;
+  dataFiles?: Record<string, string>;
+  refreshData?: boolean;
   force?: boolean;
   modelPath?: string;
   clock?: () => Date;
@@ -169,6 +189,9 @@ async function readSession(sessionId: string, options: StoreOptions): Promise<St
     session.modelSource ??= { kind: "path", path: session.modelPath };
     session.sourceChanges ??= [];
     session.derivedFrom ??= null;
+    session.data ??= {};
+    session.dataIdentity ??= null;
+    session.dataChanges ??= [];
     session.schemaVersion ??= session.model.schemaVersion;
     return session;
   } catch (error) {
@@ -308,10 +331,116 @@ async function loadSource(source: ModelReference, modelSource: ModelSource = new
   return { modelText, translations, model };
 }
 
-export async function validateModelFile(modelPath: string, options: Pick<StoreOptions, "modelSource"> = {}): Promise<SessionResponse<ValidationData>> {
+async function readTableFile(path: string, tableId: string): Promise<unknown[]> {
+  let text: string;
+  try {
+    text = await readFile(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new ConfxError("data_source_error", `Table data file not found: ${tableId}`, { table: tableId, reason: "not_found" });
+    }
+    throw new ConfxError("data_source_error", `Could not read table data: ${tableId}`, { table: tableId, reason: "read_failed" });
+  }
+  const document = parseDocument(text, { uniqueKeys: true });
+  if (document.errors.length > 0 || document.warnings.length > 0) {
+    throw new ConfxError("data_invalid", "Invalid table data", {
+      issues: [{ table: tableId, row: null, key: null, column: null, reason: "not_a_list" }],
+    });
+  }
+  let aliased = false;
+  visit(document.contents, {
+    Alias() {
+      aliased = true;
+    },
+  });
+  if (aliased) {
+    throw new ConfxError("data_invalid", "Invalid table data", {
+      issues: [{ table: tableId, row: null, key: null, column: null, reason: "not_a_list" }],
+    });
+  }
+  const value = document.toJS();
+  if (!Array.isArray(value)) {
+    throw new ConfxError("data_invalid", "Invalid table data", {
+      issues: [{ table: tableId, row: null, key: null, column: null, reason: "not_a_list" }],
+    });
+  }
+  return value;
+}
+
+async function loadTableData(
+  model: Model,
+  source: ModelReference,
+  sessionId: string,
+  reason: "start" | "refresh" | "derive",
+  options: StoreOptions,
+): Promise<{ data: Record<string, unknown[]>; dataVersion: string | null }> {
+  const tables = model.tables ?? [];
+  if (tables.length === 0) return { data: {}, dataVersion: null };
+  let supplied: Record<string, unknown[]> | undefined;
+  let dataVersion: string | null = null;
+  if (options.dataSource) {
+    try {
+      const loaded = await options.dataSource.load(model, { sessionId, reason });
+      supplied = loaded.tables;
+      dataVersion = loaded.dataVersion;
+    } catch (error) {
+      if (error instanceof ConfxError) throw error;
+      throw new ConfxError("data_source_error", "Could not load table data", { table: null, reason: "service_failed" });
+    }
+  }
+  const data: Record<string, unknown[]> = {};
+  for (const table of tables) {
+    const override = options.dataFiles?.[table.id];
+    if (override !== undefined) {
+      data[table.id] = await readTableFile(resolve(override), table.id);
+    } else if (options.dataSource) {
+      if (!supplied || !Object.prototype.hasOwnProperty.call(supplied, table.id)) {
+        throw new ConfxError("data_invalid", "Invalid table data", {
+          issues: [{ table: table.id, row: null, key: null, column: null, reason: "missing_table" }],
+        });
+      }
+      data[table.id] = supplied[table.id]!;
+    } else if (supplied && Object.prototype.hasOwnProperty.call(supplied, table.id)) {
+      data[table.id] = supplied[table.id]!;
+    } else if (table.source && source.kind === "path") {
+      data[table.id] = await readTableFile(resolve(dirname(source.path), table.source), table.id);
+    } else if (table.source && source.kind === "path") {
+      throw new ConfxError("data_source_error", `Table data source is missing: ${table.id}`, { table: table.id, reason: "missing_source" });
+    } else {
+      throw new ConfxError("data_source_error", `Table data source is missing: ${table.id}`, { table: table.id, reason: "missing_source" });
+    }
+  }
+  for (const tableId of Object.keys(options.dataFiles ?? {})) {
+    if (!tables.some((table) => table.id === tableId)) {
+      throw new ConfxError("data_invalid", "Invalid table data", {
+        issues: [{ table: tableId, row: null, key: null, column: null, reason: "unknown_table" }],
+      });
+    }
+  }
+  if (supplied) {
+    for (const tableId of Object.keys(supplied)) {
+      if (!tables.some((table) => table.id === tableId)) {
+        throw new ConfxError("data_invalid", "Invalid table data", {
+          issues: [{ table: tableId, row: null, key: null, column: null, reason: "unknown_table" }],
+        });
+      }
+    }
+  }
+  const issues = validateTableData(model, data);
+  if (issues.length) throw new ConfxError("data_invalid", "Invalid table data", { issues });
+  return { data, dataVersion };
+}
+
+export async function validateModelFile(
+  modelPath: string,
+  options: Pick<StoreOptions, "modelSource" | "dataSource" | "dataFiles"> = {},
+): Promise<SessionResponse<ValidationData>> {
   try {
     const { model, translations } = await loadSource({ kind: "path", path: resolve(modelPath) }, options.modelSource);
     const diagnostics = validateModel(model, translations);
+    if (options.dataSource || Object.keys(options.dataFiles ?? {}).length > 0) {
+      await loadTableData(model, { kind: "path", path: resolve(modelPath) }, "<validate>", "refresh", options);
+    }
     return { data: { valid: !diagnostics.some((entry) => entry.severity === "error"), diagnostics }, notices: [] };
   } catch (error) {
     if (error instanceof ConfxError && error.code === "model_invalid" && error.details) {
@@ -349,13 +478,13 @@ function sessionState(
       textsChanged,
     },
     acceptedChanges: session.acceptedChanges,
-    data: null,
-    dataChanges: [],
+    data: session.dataIdentity ?? null,
+    dataChanges: session.dataChanges ?? [],
   };
 }
 
 function evaluateSession(session: StoredSession): State {
-  return evaluate(session.model, session.inputs).state;
+  return evaluate(session.model, session.inputs, session.data ?? {}).state;
 }
 
 async function loadCurrentModel(session: StoredSession, options: StoreOptions): Promise<{ notices: SessionNotice[]; changed: boolean; textsChanged: boolean }> {
@@ -369,6 +498,36 @@ async function loadCurrentModel(session: StoredSession, options: StoreOptions): 
   const current = { logicHash: hashes.logicHash, modelVersion: loaded.model.modelVersion, engineVersion };
   const logicChanged = stored.logicHash !== current.logicHash;
   const majorChanged = stored.engineVersion.split(".")[0] !== current.engineVersion.split(".")[0];
+  let dataChanged = false;
+  let dataChangeNotice: SessionNotice | null = null;
+  if (options.refreshData) {
+    const loadedData = await loadTableData(loaded.model, source, session.sessionId, "refresh", options);
+    const nextIdentity: DataIdentity | null = (loaded.model.tables?.length ?? 0) > 0
+      ? {
+          dataHash: hashTableData(loaded.model, loadedData.data),
+          dataVersion: loadedData.dataVersion,
+          loadedAt: timestamp(options),
+        }
+      : null;
+    const previousIdentity = session.dataIdentity;
+    if (previousIdentity && nextIdentity && previousIdentity.dataHash !== nextIdentity.dataHash) {
+      session.dataChanges ??= [];
+      session.dataChanges.push({ at: timestamp(options), from: previousIdentity, to: nextIdentity });
+      dataChangeNotice = {
+        kind: "data_changed",
+        fromHash: previousIdentity.dataHash,
+        toHash: nextIdentity.dataHash,
+        dataVersion: nextIdentity.dataVersion,
+      };
+    }
+    dataChanged = JSON.stringify(session.dataIdentity) !== JSON.stringify(nextIdentity)
+      || JSON.stringify(session.data) !== JSON.stringify(loadedData.data);
+    session.data = loadedData.data;
+    session.dataIdentity = nextIdentity;
+  } else if ((session.data ?? {}) && (loaded.model.tables?.length ?? 0) > 0) {
+    const issues = validateTableData(loaded.model, session.data ?? {});
+    if (issues.length) throw new ConfxError("data_invalid", "Invalid table data", { issues });
+  }
   if (logicChanged) {
     const incompatible: InputIncompatibility[] = [];
     for (const [id, value] of Object.entries(session.inputs)) {
@@ -397,6 +556,7 @@ async function loadCurrentModel(session: StoredSession, options: StoreOptions): 
   if (!majorChanged && session.engineVersion !== engineVersion) {
     notices.push({ kind: "engine_version_changed", fromVersion: session.engineVersion, toVersion: engineVersion });
   }
+  if (dataChangeNotice) notices.push(dataChangeNotice);
   if (logicChanged || majorChanged) {
     session.acceptedChanges.push({ at: timestamp(options), from: stored, to: current });
     session.inputDefinitions = Object.fromEntries(Object.keys(session.inputs).map((id) => {
@@ -405,7 +565,7 @@ async function loadCurrentModel(session: StoredSession, options: StoreOptions): 
     }));
   }
   if (sourceChanged) session.sourceChanges.push({ at: timestamp(options), from: session.modelSource, to: source });
-  const changed = sourceChanged || logicChanged || textsChanged || session.engineVersion !== engineVersion;
+  const changed = sourceChanged || logicChanged || textsChanged || session.engineVersion !== engineVersion || dataChanged;
   session.modelSource = source;
   if (source.kind === "path") session.modelPath = source.path;
   session.model = loaded.model;
@@ -452,6 +612,11 @@ export async function startSession(
   }
 
   const sessionId = options.idGenerator?.() ?? randomUUID();
+  const source = { kind: "path", path: isAbsolute(modelPath) ? modelPath : resolve(modelPath) } as const;
+  const loadedData = await loadTableData(loaded.model, source, sessionId, "start", options);
+  const dataIdentity: DataIdentity | null = (loaded.model.tables?.length ?? 0) > 0
+    ? { dataHash: hashTableData(loaded.model, loadedData.data), dataVersion: loadedData.dataVersion, loadedAt: timestamp(options) }
+    : null;
   const hashes = hashModel(loaded.modelText, loaded.translations);
   const createdAt = timestamp(options);
   const session: StoredSession = {
@@ -469,6 +634,9 @@ export async function startSession(
     acceptedChanges: [],
     sourceChanges: [],
     derivedFrom: null,
+    data: loadedData.data,
+    dataIdentity,
+    dataChanges: [],
     schemaVersion: loaded.model.schemaVersion,
     createdAt,
     updatedAt: createdAt,
@@ -636,7 +804,7 @@ export async function getNextOpenParameter(
     return { data: nextOpenParameter(model, { state }, options.includeOptional === undefined ? {} : { includeOptional: options.includeOptional }), notices: [] };
   }
   const observation = await loadCurrentModel(session, options);
-  const evaluation = evaluate(session.model, session.inputs);
+  const evaluation = evaluate(session.model, session.inputs, session.data ?? {});
   await saveObservedChanges(session, options, observation.changed);
   return {
     data: nextOpenParameter(
@@ -658,7 +826,7 @@ export async function getOrderLines(sessionId: string, options: ReadOptions = {}
     return { data: snapshotResult, notices: [] };
   }
   const observation = await loadCurrentModel(session, options);
-  const evaluation = evaluate(session.model, session.inputs);
+  const evaluation = evaluate(session.model, session.inputs, session.data ?? {});
   const result = buildResult(session.model, evaluation, "provisional");
   await saveObservedChanges(session, options, observation.changed);
   return { data: result, notices: observation.notices };
@@ -671,10 +839,11 @@ export async function finishSession(
   const session = await readSession(sessionId, options);
   if (session.status === "finished") throw new ConfxError("session_finished", "Session is finished", { sessionId, operation: "finish" });
   const observation = await loadCurrentModel(session, options);
-  const evaluation = evaluate(session.model, session.inputs);
+  const evaluation = evaluate(session.model, session.inputs, session.data ?? {});
   const state = evaluation.state;
   if (!state.completion.canFinish) {
     const responseState = sessionState(session, state, "unfinished", observation.textsChanged);
+    if (options.refreshData) await saveObservedChanges(session, options, observation.changed);
     return { data: { finished: false, state: responseState, blockers: state.completion.blockers }, notices: observation.notices };
   }
 
@@ -703,7 +872,9 @@ export async function finishSession(
     acceptedChanges: session.acceptedChanges,
     sourceChanges: session.sourceChanges,
     derivedFrom: session.derivedFrom,
-    dataChanges: [],
+    data: session.data ?? {},
+    dataIdentity: session.dataIdentity ?? null,
+    dataChanges: session.dataChanges ?? [],
   };
   delete session.snapshotState;
   delete session.snapshotResult;

@@ -17,6 +17,40 @@ function cli(...args: string[]): { status: number | null; body: Record<string, u
 }
 
 describe("CLI", () => {
+  test("accepts table data overrides", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "confx-cli-table-"));
+    temporaryDirs.push(dir);
+    const model = join(dir, "model.yaml");
+    const data = join(dir, "override.yaml");
+    await writeFile(model, `
+schemaVersion: 1
+modelVersion: "1"
+tables:
+  - id: products
+    key: articleId
+    columns:
+      - {id: label, type: string}
+      - {id: availableQuantity, type: int}
+variables:
+  - {id: product, kind: parameter, type: choice, mandatory: true,
+     choicesFrom: {table: products, when: 'row.availableQuantity > 0', textColumn: label}}
+`);
+    await writeFile(data, `
+- {articleId: A-1, label: Alpha, availableQuantity: 2}
+`);
+    expect(cli("validate", model, "--data", `products=${data}`)).toMatchObject({
+      status: 0,
+      body: { data: { valid: true } },
+    });
+    const started = cli("start", model, "--store", dir, "--data", `products=${data}`);
+    expect(started.status).toBe(0);
+    const id = (started.body.data as { sessionId: string }).sessionId;
+    expect(cli("state", "--session", id, "--store", dir)).toMatchObject({
+      status: 0,
+      body: { data: { data: expect.objectContaining({ dataHash: expect.any(String) }) } },
+    });
+  });
+
   test("provides general and command-specific help without running commands", () => {
     const run = (...args: string[]) => spawnSync(process.execPath, [join(process.cwd(), "dist/cli/main.js"), ...args], { encoding: "utf8" });
     const general = run("--help");

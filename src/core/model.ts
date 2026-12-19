@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ConfxError } from "./errors.js";
 import { compileDependencyGraph, expressionReferences } from "./evaluation.js";
 import { INT_MAX, celTypeForVariable, createExpressionEnvironment, roundHalfAwayFromZero } from "./expression.js";
-import type { ValidationDiagnostic } from "./contracts/audit.js";
+import type { DataIssue, ValidationDiagnostic } from "./contracts/audit.js";
 
 export const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/);
 export type Id = z.infer<typeof Id>;
@@ -771,6 +771,86 @@ function canonicalJson(value: unknown): string {
     return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
   }
   return "null";
+}
+
+export function validateTableData(model: Model, data: Record<string, unknown[]>): DataIssue[] {
+  const issues: DataIssue[] = [];
+  const tables = model.tables ?? [];
+  const declared = new Map(tables.map((table) => [table.id, table]));
+  for (const tableId of Object.keys(data)) {
+    if (!declared.has(tableId)) {
+      issues.push({ table: tableId as Id, row: null, key: null, column: null, reason: "unknown_table" });
+    }
+  }
+  for (const table of tables) {
+    if (!Object.prototype.hasOwnProperty.call(data, table.id)) {
+      issues.push({ table: table.id, row: null, key: null, column: null, reason: "missing_table" });
+      continue;
+    }
+    const rows = data[table.id];
+    if (!Array.isArray(rows)) {
+      issues.push({ table: table.id, row: null, key: null, column: null, reason: "not_a_list" });
+      continue;
+    }
+    const keys = new Set<string>();
+    for (const [rowIndex, rowValue] of rows.entries()) {
+      if (rowValue === null || typeof rowValue !== "object" || Array.isArray(rowValue)) {
+        issues.push({ table: table.id, row: rowIndex, key: null, column: null, reason: "not_an_object" });
+        continue;
+      }
+      const row = rowValue as Record<string, unknown>;
+      const key = row[table.key];
+      const keyString = typeof key === "string" ? key : null;
+      if (typeof key !== "string" || key.length === 0) {
+        issues.push({ table: table.id, row: rowIndex, key: null, column: table.key, reason: "empty_key" });
+      } else if (keys.has(key)) {
+        issues.push({ table: table.id, row: rowIndex, key: key, column: table.key, reason: "duplicate_key" });
+      } else {
+        keys.add(key);
+      }
+      for (const column of table.columns) {
+        if (!Object.prototype.hasOwnProperty.call(row, column.id)) {
+          issues.push({ table: table.id, row: rowIndex, key: keyString, column: column.id, reason: "missing_column" });
+          continue;
+        }
+        const value = row[column.id];
+        if (column.type === "int") {
+          if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+            issues.push({ table: table.id, row: rowIndex, key: keyString, column: column.id, reason: typeof value === "number" ? "unsafe_integer" : "wrong_type" });
+          }
+        } else if (column.type === "float") {
+          if (typeof value !== "number") {
+            issues.push({ table: table.id, row: rowIndex, key: keyString, column: column.id, reason: "wrong_type" });
+          } else if (!Number.isFinite(value)) {
+            issues.push({ table: table.id, row: rowIndex, key: keyString, column: column.id, reason: "non_finite" });
+          }
+        } else if (column.type === "bool") {
+          if (typeof value !== "boolean") {
+            issues.push({ table: table.id, row: rowIndex, key: keyString, column: column.id, reason: "wrong_type" });
+          }
+        } else if (typeof value !== "string") {
+          issues.push({ table: table.id, row: rowIndex, key: keyString, column: column.id, reason: "wrong_type" });
+        }
+      }
+      for (const columnId of Object.keys(row)) {
+        if (columnId !== table.key && !table.columns.some((column) => column.id === columnId)) {
+          issues.push({ table: table.id, row: rowIndex, key: keyString, column: columnId, reason: "unknown_column" });
+        }
+        if (columnId === table.key && !Object.prototype.hasOwnProperty.call(row, table.key)) continue;
+      }
+      if (!Object.prototype.hasOwnProperty.call(row, table.key)) {
+        issues.push({ table: table.id, row: rowIndex, key: null, column: table.key, reason: "missing_column" });
+      }
+    }
+  }
+  return issues;
+}
+
+export function hashTableData(model: Model, data: Record<string, unknown[]>): string {
+  const pinned: Record<string, unknown[]> = {};
+  for (const table of model.tables ?? []) pinned[table.id] = data[table.id] ?? [];
+  const bytes = new TextEncoder().encode(canonicalJson(pinned));
+  return bytesToHex(sha256(bytes));
 }
 
 export function hashModel(yamlText: string, translations: LoadOptions = {}): { logicHash: string; textHash: string } {

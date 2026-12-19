@@ -4,7 +4,7 @@ export { ConfxError, isConfxError } from "./errors.js";
 export { engineVersion, SUPPORTED_SCHEMA_VERSIONS } from "./version.js";
 export {
   Choice, ChoicesFrom, Id as ModelId, Item, Model, Pricing, Rule, Section, Table, TableColumn, Variable,
-  getTranslationContents, loadModel, validateModel, hashModel,
+  getTranslationContents, loadModel, validateModel, hashModel, hashTableData, validateTableData,
 } from "./model.js";
 export type {
   Choice as ChoiceModel, ChoicesFrom as ChoicesFromModel, Item as ItemModel, Model as ModelDocument,
@@ -13,7 +13,7 @@ export type {
 } from "./model.js";
 export {
   ExpressionEnvironment, INT_MIN, INT_MAX, celContext, celTypeForVariable, createExpressionEnvironment,
-  roundHalfAwayFromZero, tableContext, tableRowTypeName, toCelValue,
+  roundHalfAwayFromZero, tableContext, tableRowClass, tableRowTypeName, toCelValue,
 } from "./expression.js";
 export type { ExpressionOutcome } from "./expression.js";
 export { buildResult, buildSectionTree, compileDependencyGraph, evaluate, expressionReferences, generatedRuleId, nextOpenParameter } from "./evaluation.js";

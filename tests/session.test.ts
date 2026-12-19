@@ -24,6 +24,53 @@ afterEach(async () => {
 });
 
 describe("minimal session API", () => {
+  test("loads, pins and refreshes table data", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-table-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    const dataPath = join(storeDir, "products.yaml");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "1"
+tables:
+  - id: products
+    key: articleId
+    columns:
+      - {id: basePrice, type: float}
+      - {id: availableQuantity, type: int}
+      - {id: label, type: string}
+    source: products.yaml
+variables:
+  - {id: product, kind: parameter, type: choice, mandatory: true,
+     choicesFrom: {table: products, when: 'row.availableQuantity > 0', textColumn: label}}
+  - {id: price, kind: output, type: float}
+rules:
+  - {target: price, expr: 'products[product].basePrice'}
+`);
+    await writeFile(dataPath, `
+- {articleId: PNL-OAK, basePrice: 48.0, availableQuantity: 12, label: Oak}
+- {articleId: PNL-MDF, basePrice: 21.5, availableQuantity: 0, label: MDF}
+`);
+    const started = await startSession(modelPath, { storeDir });
+    const id = started.data.sessionId;
+    expect(started.data.state.data).toMatchObject({ dataVersion: null });
+    expect(started.data.state.variables.product?.choices).toEqual([
+      expect.objectContaining({ id: "PNL-OAK", label: "Oak", available: true }),
+      expect.objectContaining({ id: "PNL-MDF", label: "MDF", available: false }),
+    ]);
+    await setParameter(id, "product", "PNL-OAK", { storeDir });
+    await writeFile(dataPath, `
+- {articleId: PNL-OAK, basePrice: 48.0, availableQuantity: 0, label: Oak}
+- {articleId: PNL-MDF, basePrice: 21.5, availableQuantity: 0, label: MDF}
+`);
+    expect((await getState(id, { storeDir })).data.variables.product?.choices?.[0]?.available).toBe(true);
+    const refreshed = await getState(id, { storeDir, refreshData: true });
+    expect(refreshed.notices).toContainEqual(expect.objectContaining({ kind: "data_changed" }));
+    expect(refreshed.data.dataChanges).toHaveLength(1);
+    expect(refreshed.data.variables.product?.choices?.[0]?.available).toBe(false);
+    expect(refreshed.data.conflicts).toContainEqual(expect.objectContaining({ variable: "product", choice: null, kind: "unavailable" }));
+  });
+
   test("starts, sets, resets, lists and finishes the desk", async () => {
     const storeDir = await mkdtemp(join(tmpdir(), "confx-session-"));
     temporaryDirs.push(storeDir);
