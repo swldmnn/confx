@@ -1,0 +1,27 @@
+{
+  "tests": [
+    {
+      "name": "desk-session",
+      "description": "Desk session operations and state transitions.",
+      "model": "../../core/desk/model.yaml",
+      "when": {
+        "steps": [
+          { "operation": "start" },
+          { "operation": "next" },
+          { "operation": "finish" },
+          { "operation": "set", "args": { "id": "material", "value": "steel" } },
+          { "operation": "set", "args": { "id": "width", "value": 180 } },
+          { "operation": "finish" },
+          { "operation": "reset", "args": { "id": "width" } },
+          { "operation": "set", "args": { "id": "material", "value": "oak" } },
+          { "operation": "set", "args": { "id": "width", "value": 120 } },
+          { "operation": "lines" },
+          { "operation": "finish" },
+          { "operation": "state" },
+          { "operation": "set", "args": { "id": "width", "value": 121 } }
+        ]
+      },
+      "thenExpect": { "fromGoldenFile": true }
+    }
+  ]
+}

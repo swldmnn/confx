@@ -68,6 +68,7 @@ defineGoldenSuite<CoreContext>("golden: core", {
   dir: fileURLToPath(new URL(".", import.meta.url)),
   createContext: () => ({ vars: new Map() }),
   operations,
+  expectationStrategy: "golden",
   serializeError: (error) => {
     if (error instanceof ConfxError) return ErrorPayload.parse(error.toJSON());
     throw error;

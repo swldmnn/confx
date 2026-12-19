@@ -1,12 +1,12 @@
 [
   {
     "ok": true,
-    "op": "engineVersion",
+    "operation": "engineVersion",
     "value": "2.0.0"
   },
   {
     "ok": true,
-    "op": "fixtureFiles",
+    "operation": "fixtureFiles",
     "value": [
       "i18n/de.yaml",
       "i18n/en.yaml",
@@ -15,7 +15,7 @@
   },
   {
     "ok": true,
-    "op": "loadModel",
+    "operation": "loadModel",
     "value": {
       "defaultLocale": "en",
       "items": [
@@ -140,12 +140,12 @@
   },
   {
     "ok": true,
-    "op": "validateModel",
+    "operation": "validateModel",
     "value": []
   },
   {
     "ok": true,
-    "op": "hashModel",
+    "operation": "hashModel",
     "value": {
       "logicHash": "a172359aa2793eac1e697885ecba1ec30626029fb78a1b5a2667f4c351a04527",
       "textHash": "88d439a750922e7275670c4e453e74bd2fa5700e04a38ad2f380eed2dbc9b94c"
@@ -153,7 +153,7 @@
   },
   {
     "ok": true,
-    "op": "evaluate",
+    "operation": "evaluate",
     "value": {
       "completion": {
         "blockers": [
@@ -390,7 +390,7 @@
   },
   {
     "ok": true,
-    "op": "evaluate",
+    "operation": "evaluate",
     "value": {
       "completion": {
         "blockers": [
@@ -623,7 +623,7 @@
   },
   {
     "ok": true,
-    "op": "nextOpenParameter",
+    "operation": "nextOpenParameter",
     "value": {
       "available": true,
       "descriptionKey": "width.description",

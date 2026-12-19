@@ -60,6 +60,7 @@ defineGoldenSuite<Context>("golden: sessions", {
     return { options: { store, modelSource, clock: () => new Date("2026-01-01T00:00:00.000Z"), idGenerator: () => sessionId } };
   },
   operations,
+  expectationStrategy: "golden",
   serializeError: (error) => {
     if (error instanceof ConfxError) return ErrorPayload.parse(error.toJSON());
     throw error;

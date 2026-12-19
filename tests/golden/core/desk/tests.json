@@ -1,0 +1,21 @@
+{
+  "tests": [
+    {
+      "name": "desk",
+      "description": "Core desk model evaluation behavior.",
+      "when": {
+        "steps": [
+          { "operation": "engineVersion" },
+          { "operation": "fixtureFiles" },
+          { "operation": "loadModel" },
+          { "operation": "validateModel" },
+          { "operation": "hashModel" },
+          { "operation": "evaluate", "args": { "inputs": {} } },
+          { "operation": "evaluate", "args": { "inputs": { "material": "steel", "width": 180 } } },
+          { "operation": "nextOpenParameter", "args": { "inputs": {} } }
+        ]
+      },
+      "thenExpect": { "fromGoldenFile": true }
+    }
+  ]
+}

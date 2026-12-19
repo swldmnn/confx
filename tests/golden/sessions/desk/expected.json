@@ -1,7 +1,7 @@
 [
   {
     "ok": true,
-    "op": "start",
+    "operation": "start",
     "value": {
       "data": {
         "sessionId": "golden-session",
@@ -256,7 +256,7 @@
   },
   {
     "ok": true,
-    "op": "next",
+    "operation": "next",
     "value": {
       "data": {
         "available": true,
@@ -281,7 +281,7 @@
   },
   {
     "ok": true,
-    "op": "finish",
+    "operation": "finish",
     "value": {
       "data": {
         "blockers": [
@@ -556,7 +556,7 @@
   },
   {
     "ok": true,
-    "op": "set",
+    "operation": "set",
     "value": {
       "data": {
         "acceptedChanges": [],
@@ -799,7 +799,7 @@
   },
   {
     "ok": true,
-    "op": "set",
+    "operation": "set",
     "value": {
       "data": {
         "acceptedChanges": [],
@@ -1047,7 +1047,7 @@
   },
   {
     "ok": true,
-    "op": "finish",
+    "operation": "finish",
     "value": {
       "data": {
         "blockers": [
@@ -1305,7 +1305,7 @@
   },
   {
     "ok": true,
-    "op": "reset",
+    "operation": "reset",
     "value": {
       "data": {
         "acceptedChanges": [],
@@ -1548,7 +1548,7 @@
   },
   {
     "ok": true,
-    "op": "set",
+    "operation": "set",
     "value": {
       "data": {
         "acceptedChanges": [],
@@ -1796,7 +1796,7 @@
   },
   {
     "ok": true,
-    "op": "set",
+    "operation": "set",
     "value": {
       "data": {
         "acceptedChanges": [],
@@ -2029,7 +2029,7 @@
   },
   {
     "ok": true,
-    "op": "lines",
+    "operation": "lines",
     "value": {
       "data": {
         "conflicts": [],
@@ -2080,7 +2080,7 @@
   },
   {
     "ok": true,
-    "op": "finish",
+    "operation": "finish",
     "value": {
       "data": {
         "finished": true,
@@ -2360,7 +2360,7 @@
   },
   {
     "ok": true,
-    "op": "state",
+    "operation": "state",
     "value": {
       "data": {
         "acceptedChanges": [],
@@ -2601,6 +2601,6 @@
       "message": "Session is finished"
     },
     "ok": false,
-    "op": "set"
+    "operation": "set"
   }
 ]

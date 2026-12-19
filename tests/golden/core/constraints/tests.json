@@ -1,0 +1,22 @@
+{
+  "tests": [
+    {
+      "name": "constraints",
+      "description": "Core constraint and item behavior.",
+      "when": {
+        "steps": [
+          { "operation": "validateModel" },
+          { "operation": "evaluate", "args": { "inputs": {} } },
+          { "operation": "buildResult", "args": { "inputs": {} } },
+          { "operation": "evaluate", "args": { "inputs": { "gate": true } } },
+          { "operation": "evaluate", "args": { "inputs": { "gate": true, "width": 75, "divisor": 2 } } },
+          { "operation": "buildResult", "args": { "inputs": { "gate": true, "width": 75, "divisor": 2 } } },
+          { "operation": "evaluate", "args": { "inputs": { "gate": true, "width": 40, "divisor": 0 } } },
+          { "operation": "buildResult", "args": { "inputs": { "gate": true, "width": 40, "divisor": 0 } } },
+          { "operation": "buildResult", "args": { "inputs": { "gate": false } } }
+        ]
+      },
+      "thenExpect": { "fromGoldenFile": true }
+    }
+  ]
+}

@@ -1,12 +1,12 @@
 [
   {
     "ok": true,
-    "op": "validateModel",
+    "operation": "validateModel",
     "value": []
   },
   {
     "ok": true,
-    "op": "evaluate",
+    "operation": "evaluate",
     "value": {
       "completion": {
         "blockers": [
@@ -166,7 +166,7 @@
   },
   {
     "ok": true,
-    "op": "buildResult",
+    "operation": "buildResult",
     "value": {
       "conflicts": [],
       "currency": "EUR",
@@ -199,7 +199,7 @@
   },
   {
     "ok": true,
-    "op": "evaluate",
+    "operation": "evaluate",
     "value": {
       "completion": {
         "blockers": [
@@ -374,7 +374,7 @@
   },
   {
     "ok": true,
-    "op": "evaluate",
+    "operation": "evaluate",
     "value": {
       "completion": {
         "blockers": [
@@ -543,7 +543,7 @@
   },
   {
     "ok": true,
-    "op": "buildResult",
+    "operation": "buildResult",
     "value": {
       "conflicts": [
         {
@@ -585,7 +585,7 @@
   },
   {
     "ok": true,
-    "op": "evaluate",
+    "operation": "evaluate",
     "value": {
       "completion": {
         "blockers": [
@@ -751,7 +751,7 @@
   },
   {
     "ok": true,
-    "op": "buildResult",
+    "operation": "buildResult",
     "value": {
       "conflicts": [],
       "currency": "EUR",
@@ -790,7 +790,7 @@
   },
   {
     "ok": true,
-    "op": "buildResult",
+    "operation": "buildResult",
     "value": {
       "conflicts": [],
       "currency": "EUR",
