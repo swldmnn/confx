@@ -36,7 +36,9 @@ header {
   --hover: #344c5e;
   --accent: #82bfff;
   display: flex; align-items: center; gap: 1rem;
-  padding: .5rem; color: var(--text); background: #101820; border-radius: 4px;
+  padding: .5rem; color: var(--text);
+  background: linear-gradient(to right, #bf00ff, lime) bottom / 100% 1px no-repeat, #101820;
+  border-radius: 4px;
 }
 header .logo { display: block; width: clamp(6rem, 25vw, 9rem); height: auto; }
 #theme-toggle { margin-left: auto; flex-shrink: 0; }
