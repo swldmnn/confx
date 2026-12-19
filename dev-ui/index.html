@@ -31,8 +31,14 @@
     </div>
     <p id="message" role="status" aria-live="polite"></p>
     <div id="session" hidden>
-      <p id="session-info"></p>
-      <button id="refresh" type="button">Refresh state</button>
+      <div class="session-summary">
+        <p id="session-info"></p>
+        <button id="refresh" type="button" aria-label="Refresh state" title="Refresh state">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"></path>
+          </svg>
+        </button>
+      </div>
       <div class="columns">
         <section><h2>Parameters</h2><div id="parameters"></div></section>
         <div>
