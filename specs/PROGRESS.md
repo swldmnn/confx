@@ -37,8 +37,8 @@ Verified desk result:
 | WP 5 translations/localization | Translation parsing and validation implemented; output localization open |
 | WP 7a tables | Complete for loading, validation, choicesFrom, pinning and refresh |
 | WP 8 JSON-backed session foundation | Complete for M1 |
-| WP 9 session commands | Start, set, reset, state, next, lines and finish; derive/diffs open |
-| WP 10 thin JSON CLI | M1 commands complete |
+| WP 9 session commands | Start, set, reset, state, next, lines, finish, derivation and state/result diffs complete |
+| WP 10 thin JSON CLI | M1 commands and derive complete |
 | WP 11 model reference documentation | Partial: README overview exists; full field reference open |
 
 ### Working code
@@ -99,7 +99,9 @@ Verified desk result:
 - Text and engine-version observations are persisted once; finished reads use snapshots
 - Finish stores a self-contained model, inputs, metadata, state and result snapshot
 - Explicit model source switches are checked and audited
-- Validate, start, set, reset, state, next, lines and finish CLI commands
+- Validate, start, set, reset, state, next, lines, finish and derive CLI commands
+- Core state/result diffs and ordered entity/list changes
+- Session derivation with explicit inputs, defaults, data retention and dropped-input diagnostics
 - CLI parses typed values and tests validation, refusal, lock and usage exit codes
 - CLI tests cover one-time forced model acceptance and retained conflicts
 - CLI accepts option-like string values after the `--` terminator
@@ -116,9 +118,7 @@ Verified desk result:
 
 ## Open and deferred work
 
-- [ ] Implement session derivation and state/result diffs.
 - [ ] Implement localized output and locale fallback behavior. Translation file parsing and validation exist.
-- [ ] Implement session derivation and state/result diffs.
 - [ ] Complete the model reference documentation.
 - [ ] Broaden golden coverage as deferred behavior is implemented.
 
@@ -136,8 +136,8 @@ This work breakdown was moved from [CORE_SPEC.md](CORE_SPEC.md) to keep implemen
 7. **Model validation — complete for M1 models without tables.** Model parsing, schema and semantic diagnostics are implemented; table data validation is open.
 7a. **Tables — complete for loading and session refresh.** Model declarations, typed CEL maps, `choicesFrom`, strict data validation, session pinning, refresh notices/audits, snapshots and CLI data options are implemented.
 8. **Session foundations — complete for M1.** JSON persistence, injected store/model source/clock/id generator, snapshots, version checks and source-change handling are implemented.
-9. **Session API and diffs — partial.** Start, set, reset, state, next, lines and finish are implemented. Derivation and state/result diffs remain open.
-10. **CLI — complete for M1.** The implemented session commands, validation, JSON output and exit-code behavior are covered by CLI tests.
+9. **Session API and diffs — complete for M1.** Start, set, reset, state, next, lines, finish, derivation and state/result diffs are implemented.
+10. **CLI — complete for M1.** The implemented session commands, derive, validation, JSON output and exit-code behavior are covered by CLI tests.
 11. **Documentation — partial.** The README introduces the model and links to examples; a complete model reference, including the model-field matrices, remains open.
 12. **Later enhancements — deferred.** Decimal support, multi-rule combining, dynamic taint, content-addressed table data and session locking are outside the current milestone.
 

@@ -127,7 +127,7 @@ const result = buildResult(model, evaluation, "provisional");
 **Sessions:** every command returns `{ data, notices }`.
 
 ```ts
-import { startSession, setParameter, getNextOpenParameter, getOrderLines, finishSession } from "confx";
+import { startSession, setParameter, getNextOpenParameter, getOrderLines, finishSession, deriveSession } from "confx";
 
 const { data: { sessionId } } = await startSession("desk/model.yaml");
 await setParameter(sessionId, "material", "oak");
@@ -135,9 +135,10 @@ const next = await getNextOpenParameter(sessionId);       // e.g. the "width" pa
 await setParameter(sessionId, "width", 120);
 const lines = await getOrderLines(sessionId);
 const finished = await finishSession(sessionId);          // { finished: true, state, result } or blockers
+const derived = await deriveSession(sessionId, { initialValues: { width: 140 } });
 ```
 
-Other commands: `resetParameter`, `getState`, and `validateModelFile`. Failures throw `ConfxError` with a stable `code`.
+Other commands: `resetParameter`, `getState`, and `validateModelFile`. Derivation creates a new unfinished session and returns dropped inputs plus state/result diffs. Failures throw `ConfxError` with a stable `code`.
 
 ## CLI
 
@@ -159,6 +160,7 @@ confx set   --session <id> material oak
 confx next  --session <id>
 confx lines --session <id>
 confx finish --session <id>
+confx derive --session <id> --initial-values '{"width":140}'
 ```
 
 Command output is JSON on stdout (`{data, notices}` or `{error}`); `--help` prints human-readable text instead. Exit codes: `0` success, `1` usage or value error, `2` invalid model or data, `3` not found or a version mismatch that needs `--force`, `4` finish refused, `5` session already finished. Sessions are stored in `--store`, `$CONFX_STORE`, or `./.confx/`.

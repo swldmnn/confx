@@ -81,7 +81,7 @@ variables:
     const general = run("--help");
     expect(general.status).toBe(0);
     expect(general.stdout).toContain("Usage: confx <command>");
-    for (const command of ["validate", "start", "set", "reset", "state", "next", "lines", "finish"]) {
+    for (const command of ["validate", "start", "set", "reset", "state", "next", "lines", "finish", "derive"]) {
       expect(general.stdout).toContain(command);
       const help = run(command, "--help");
       expect(help.status).toBe(0);
@@ -91,6 +91,34 @@ variables:
     expect(run("next", "--help").stdout).toContain("--include-optional");
     expect(run("start", "--help").stdout).toContain("--initial-values");
     expect(cli("unknown", "--help")).toMatchObject({ status: 1, body: { error: { code: "invalid_usage" } } });
+  });
+
+  test("derives sessions from CLI JSON options", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "confx-cli-derive-"));
+    temporaryDirs.push(dir);
+    const model = join(dir, "model.yaml");
+    await writeFile(model, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int, default: 10}
+`);
+    const started = cli("start", model, "--store", dir);
+    expect(started.status).toBe(0);
+    const sourceId = (started.body.data as { sessionId: string }).sessionId;
+    expect(cli("finish", "--session", sourceId, "--store", dir).status).toBe(0);
+    const derived = cli(
+      "derive", "--session", sourceId, "--store", dir, "--model", model,
+      "--initial-values", '{"width":25}',
+    );
+    expect(derived.status).toBe(0);
+    expect(derived.body).toMatchObject({
+      data: {
+        state: { variables: { width: { value: 25 } } },
+        droppedInputs: [],
+        diff: expect.any(Object),
+      },
+    });
   });
 
   test("runs help and JSON commands through the pnpm script", () => {

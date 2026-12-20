@@ -2,6 +2,7 @@
 // Thin JSON CLI wrapper over the session API (specs/CORE_SPEC.md 6.3).
 import {
   ConfxError,
+  deriveSession,
   finishSession,
   getNextOpenParameter,
   getOrderLines,
@@ -36,6 +37,11 @@ const commandHelp: Record<string, { usage: string; description: string; options?
   },
   lines: { usage: "lines --session <id> [options]", description: "Show order lines and the total." },
   finish: { usage: "finish --session <id> [options]", description: "Finish and lock a complete session." },
+  derive: {
+    usage: "derive --session <id> [--model <path> | --embedded] [options]",
+    description: "Create a new session from an existing session.",
+    options: "  --embedded               Use the source snapshot model\n  --carry-defaults         Carry effective snapshot defaults as inputs\n  --keep-data              Copy pinned source table data\n  --initial-values <json>  Replacement input values as a JSON object",
+  },
 };
 
 function showHelp(command?: string): void {
@@ -148,6 +154,18 @@ async function run(): Promise<void> {
   if (args.filter((arg) => arg === "--include-optional").length > 1) usage("--include-optional may only be supplied once");
   args = args.filter((arg) => arg !== "--include-optional");
   if (includeOptional && command !== "next") usage("--include-optional is only valid for next");
+  const embedded = args.includes("--embedded");
+  if (args.filter((arg) => arg === "--embedded").length > 1) usage("--embedded may only be supplied once");
+  args = args.filter((arg) => arg !== "--embedded");
+  if (embedded && command !== "derive") usage("--embedded is only valid for derive");
+  const carryDefaults = args.includes("--carry-defaults");
+  if (args.filter((arg) => arg === "--carry-defaults").length > 1) usage("--carry-defaults may only be supplied once");
+  args = args.filter((arg) => arg !== "--carry-defaults");
+  if (carryDefaults && command !== "derive") usage("--carry-defaults is only valid for derive");
+  const keepData = args.includes("--keep-data");
+  if (args.filter((arg) => arg === "--keep-data").length > 1) usage("--keep-data may only be supplied once");
+  args = args.filter((arg) => arg !== "--keep-data");
+  if (keepData && command !== "derive") usage("--keep-data is only valid for derive");
 
   const localeOption = takeOption(args, "--locale");
   args = localeOption.args;
@@ -183,6 +201,33 @@ async function run(): Promise<void> {
   }
 
   if (!sessionId) usage(`${command} requires --session <id>`);
+
+  if (command === "derive") {
+    const initialOption = takeOption(args, "--initial-values");
+    args = initialOption.args;
+    if (args.length) usage("derive takes no positional arguments");
+    if (embedded && modelPath !== null) usage("--model and --embedded are mutually exclusive");
+    if (keepData && dataOption.values.length > 0) usage("--keep-data and --data are mutually exclusive");
+    let initialValues: Record<string, Value> | undefined;
+    if (initialOption.value) {
+      const parsed = JSON.parse(initialOption.value) as unknown;
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        usage("--initial-values must be a JSON object");
+      }
+      initialValues = parsed as Record<string, Value>;
+    }
+    writeSuccess(await deriveSession(sessionId, {
+      storeDir,
+      force,
+      ...(modelPath === null ? {} : { modelPath }),
+      ...(embedded ? { useEmbeddedModel: true } : {}),
+      ...(carryDefaults ? { carryDefaults: true } : {}),
+      ...(keepData ? { keepData: true } : {}),
+      ...tableOptions,
+      ...(initialValues === undefined ? {} : { initialValues }),
+    }));
+    return;
+  }
 
   if (command === "set") {
     const id = args[0];
