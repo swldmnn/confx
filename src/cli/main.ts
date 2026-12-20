@@ -54,7 +54,7 @@ function showHelp(command?: string): void {
   const help = Object.hasOwn(commandHelp, command) ? commandHelp[command] : undefined;
   if (!help) usage(`Unknown command: ${command}`);
   const sessionOptions = !["validate", "start"].includes(command)
-    ? "  --session <id>           Session ID (required)\n  --store <dir>            Session store directory\n  --model <path>           Change the model source of an unfinished session\n  --force                  Accept compatible model or engine changes"
+    ? "  --session <id>           Session ID (required)\n  --store <dir>            Session store directory\n  --model <path>           Change the model source of an unfinished session\n  --force                  Accept compatible model or engine changes\n  --locale <locale>        Localize human-readable output"
     : "  --store <dir>            Session store directory";
   const tableOptions = "  --data <table>=<file>     Override table data (repeatable)\n  --refresh-data           Reload pinned table data";
   const options = [help.options, sessionOptions, tableOptions, "  --help                   Show this help"].filter(Boolean).join("\n");
@@ -169,7 +169,9 @@ async function run(): Promise<void> {
 
   const localeOption = takeOption(args, "--locale");
   args = localeOption.args;
-  if (localeOption.value !== null) usage("--locale is not supported");
+  const localizedSessionOptions = localeOption.value === null
+    ? sessionOptions
+    : { ...sessionOptions, locale: localeOption.value };
 
   if (command === "start") {
     const initialOption = takeOption(args, "--initial-values");
@@ -185,7 +187,12 @@ async function run(): Promise<void> {
       }
       initialValues = parsed as Record<string, Value>;
     }
-    writeSuccess(await startSession(modelPath, { storeDir, ...tableOptions, ...(initialValues === undefined ? {} : { initialValues }) }));
+    writeSuccess(await startSession(modelPath, {
+      storeDir,
+      ...tableOptions,
+      ...(localeOption.value === null ? {} : { locale: localeOption.value }),
+      ...(initialValues === undefined ? {} : { initialValues }),
+    }));
     return;
   }
 
@@ -219,6 +226,7 @@ async function run(): Promise<void> {
     writeSuccess(await deriveSession(sessionId, {
       storeDir,
       force,
+      ...(localeOption.value === null ? {} : { locale: localeOption.value }),
       ...(modelPath === null ? {} : { modelPath }),
       ...(embedded ? { useEmbeddedModel: true } : {}),
       ...(carryDefaults ? { carryDefaults: true } : {}),
@@ -233,33 +241,33 @@ async function run(): Promise<void> {
     const id = args[0];
     const text = args[1];
     if (args.length !== 2 || !id || text === undefined || id.startsWith("--")) usage("set requires <id> <value>");
-    writeSuccess(await setParameterFromText(sessionId, id, text, sessionOptions));
+    writeSuccess(await setParameterFromText(sessionId, id, text, localizedSessionOptions));
     return;
   }
   if (command === "reset") {
     const id = args[0];
     if (args.length !== 1 || !id || id.startsWith("--")) usage("reset requires <id>");
-    writeSuccess(await resetParameter(sessionId, id, sessionOptions));
+    writeSuccess(await resetParameter(sessionId, id, localizedSessionOptions));
     return;
   }
   if (command === "state") {
     if (args.length) usage("state takes no positional arguments");
-    writeSuccess(await getState(sessionId, sessionOptions));
+    writeSuccess(await getState(sessionId, localizedSessionOptions));
     return;
   }
   if (command === "next") {
     if (args.length) usage("next takes no positional arguments");
-    writeSuccess(await getNextOpenParameter(sessionId, { ...sessionOptions, includeOptional }));
+    writeSuccess(await getNextOpenParameter(sessionId, { ...localizedSessionOptions, includeOptional }));
     return;
   }
   if (command === "lines") {
     if (args.length) usage("lines takes no positional arguments");
-    writeSuccess(await getOrderLines(sessionId, sessionOptions));
+    writeSuccess(await getOrderLines(sessionId, localizedSessionOptions));
     return;
   }
   if (command === "finish") {
     if (args.length) usage("finish takes no positional arguments");
-    const response = await finishSession(sessionId, sessionOptions);
+    const response = await finishSession(sessionId, localizedSessionOptions);
     writeSuccess(response);
     if ("finished" in response.data && !response.data.finished) process.exitCode = 4;
     return;

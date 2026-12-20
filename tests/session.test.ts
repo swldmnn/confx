@@ -129,9 +129,10 @@ rules:
     const started = await startSession(modelPath, { storeDir });
     const sessionId = started.data.sessionId;
     expect(started.data.state.status).toBe("unfinished");
-    await expect(getState(sessionId, { storeDir, locale: "en" }))
-      .rejects.toMatchObject({ code: "invalid_argument", details: { argument: "locale", reason: "unsupported" } });
-    await expect(getOrderLines(sessionId, { storeDir, locale: "en" }))
+    expect((await getState(sessionId, { storeDir, locale: "de" })).data.variables.width?.name).toBe("Breite");
+    expect((await getOrderLines(sessionId, { storeDir, locale: "de" })).data.items
+      .find((item) => item.id === "desk")?.name).toBe("Schreibtisch");
+    await expect(getState(sessionId, { storeDir, locale: "fr" }))
       .rejects.toMatchObject({ code: "invalid_argument", details: { argument: "locale", reason: "unsupported" } });
     expect((await getNextOpenParameter(sessionId, { storeDir })).data?.id).toBe("width");
 

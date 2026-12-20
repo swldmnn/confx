@@ -43,6 +43,7 @@ import {
   diffResult,
   hashTableData,
   validateTableData,
+  localize,
 } from "../core/index.js";
 
 type SessionSnapshot = {
@@ -120,6 +121,7 @@ export interface StoreOptions {
   refreshData?: boolean;
   force?: boolean;
   modelPath?: string;
+  locale?: string;
   clock?: () => Date;
   idGenerator?: () => string;
 }
@@ -146,6 +148,10 @@ function defaultStoreDir(options: StoreOptions): string {
 
 function timestamp(options: StoreOptions): string {
   return (options.clock?.() ?? new Date()).toISOString();
+}
+
+function localizeSessionState(model: Model, state: SessionState, locale: string | undefined): SessionState {
+  return locale === undefined ? state : localize(model, state, locale) as SessionState;
 }
 
 function inputDefinition(variable: Variable): InputDefinition {
@@ -658,7 +664,7 @@ export async function startSession(
   const state = sessionState(session, evaluateSession(session));
   await saveSession(session, options);
   return {
-    data: { sessionId, state },
+    data: { sessionId, state: localizeSessionState(loaded.model, state, options.locale) },
     notices: [],
   };
 }
@@ -754,7 +760,7 @@ async function updateParameter(
   const state = sessionState(session, evaluateSession(session), "unfinished", observation.textsChanged);
   session.updatedAt = timestamp(options);
   await saveSession(session, options);
-  return { data: state, notices: observation.notices };
+  return { data: localizeSessionState(session.model, state, options.locale), notices: observation.notices };
 }
 
 export async function resetParameter(
@@ -773,7 +779,7 @@ export async function resetParameter(
   const state = sessionState(session, evaluateSession(session), "unfinished", observation.textsChanged);
   session.updatedAt = timestamp(options);
   await saveSession(session, options);
-  return { data: state, notices: observation.notices };
+  return { data: localizeSessionState(session.model, state, options.locale), notices: observation.notices };
 }
 
 function checkFinishedOptions(options: StoreOptions): void {
@@ -788,18 +794,22 @@ async function saveObservedChanges(session: StoredSession, options: StoreOptions
 }
 
 export async function getState(sessionId: string, options: ReadOptions = {}): Promise<SessionResponse<SessionState>> {
-  if (options.locale !== undefined) throw new ConfxError("invalid_argument", "Localization is not supported", { argument: "locale", reason: "unsupported" });
   const session = await readSession(sessionId, options);
   if (session.status === "finished") {
     checkFinishedOptions(options);
     const snapshotState = session.snapshot?.state ?? session.snapshotState;
     if (!snapshotState) throw new ConfxError("storage_error", "Finished session has no state snapshot", { sessionId, operation: "load" });
-    return { data: snapshotState, notices: [] };
+    if (options.locale === undefined) return { data: snapshotState, notices: [] };
+    const model = session.snapshot
+      ? loadModel(session.snapshot.model.model, session.snapshot.model.translations)
+      : session.model;
+    return { data: localize(model, snapshotState, options.locale) as SessionState, notices: [] };
   }
   const observation = await loadCurrentModel(session, options);
   const state = sessionState(session, evaluateSession(session), "unfinished", observation.textsChanged);
+  const output = options.locale === undefined ? state : localize(session.model, state, options.locale);
   await saveObservedChanges(session, options, observation.changed);
-  return { data: state, notices: observation.notices };
+  return { data: output as SessionState, notices: observation.notices };
 }
 
 export async function getNextOpenParameter(
@@ -814,35 +824,48 @@ export async function getNextOpenParameter(
     const model = session.snapshot
       ? loadModel(session.snapshot.model.model, session.snapshot.model.translations)
       : session.model;
-    return { data: nextOpenParameter(model, { state }, options.includeOptional === undefined ? {} : { includeOptional: options.includeOptional }), notices: [] };
+    const variable = nextOpenParameter(model, { state }, options.includeOptional === undefined ? {} : { includeOptional: options.includeOptional });
+    if (!variable || options.locale === undefined) return { data: variable, notices: [] };
+    const localized = localize(model, state, options.locale) as SessionState & { variables: Record<string, VariableState & { name: string; description: string }> };
+    return { data: localized.variables[variable.id] ?? variable, notices: [] };
   }
   const observation = await loadCurrentModel(session, options);
   const evaluation = evaluate(session.model, session.inputs, session.data ?? {});
+  const variable = nextOpenParameter(
+    session.model,
+    evaluation,
+    options.includeOptional === undefined ? {} : { includeOptional: options.includeOptional },
+  );
+  if (variable && options.locale !== undefined) {
+    const localized = localize(session.model, evaluation.state, options.locale) as SessionState & { variables: Record<string, VariableState & { name: string; description: string }> };
+    await saveObservedChanges(session, options, observation.changed);
+    return { data: localized.variables[variable.id] ?? variable, notices: observation.notices };
+  }
   await saveObservedChanges(session, options, observation.changed);
   return {
-    data: nextOpenParameter(
-      session.model,
-      evaluation,
-      options.includeOptional === undefined ? {} : { includeOptional: options.includeOptional },
-    ),
+    data: variable,
     notices: observation.notices,
   };
 }
 
 export async function getOrderLines(sessionId: string, options: ReadOptions = {}): Promise<SessionResponse<Result>> {
-  if (options.locale !== undefined) throw new ConfxError("invalid_argument", "Localization is not supported", { argument: "locale", reason: "unsupported" });
   const session = await readSession(sessionId, options);
   if (session.status === "finished") {
     checkFinishedOptions(options);
     const snapshotResult = session.snapshot?.result ?? session.snapshotResult;
     if (!snapshotResult) throw new ConfxError("storage_error", "Finished session has no result snapshot", { sessionId, operation: "load" });
-    return { data: snapshotResult, notices: [] };
+    if (options.locale === undefined) return { data: snapshotResult, notices: [] };
+    const model = session.snapshot
+      ? loadModel(session.snapshot.model.model, session.snapshot.model.translations)
+      : session.model;
+    return { data: localize(model, snapshotResult, options.locale) as Result, notices: [] };
   }
   const observation = await loadCurrentModel(session, options);
   const evaluation = evaluate(session.model, session.inputs, session.data ?? {});
   const result = buildResult(session.model, evaluation, "provisional");
+  const output = options.locale === undefined ? result : localize(session.model, result, options.locale);
   await saveObservedChanges(session, options, observation.changed);
-  return { data: result, notices: observation.notices };
+  return { data: output as Result, notices: observation.notices };
 }
 
 export async function finishSession(
@@ -857,7 +880,11 @@ export async function finishSession(
   if (!state.completion.canFinish) {
     const responseState = sessionState(session, state, "unfinished", observation.textsChanged);
     if (options.refreshData) await saveObservedChanges(session, options, observation.changed);
-    return { data: { finished: false, state: responseState, blockers: state.completion.blockers }, notices: observation.notices };
+    return { data: {
+      finished: false,
+      state: localizeSessionState(session.model, responseState, options.locale),
+      blockers: state.completion.blockers,
+    }, notices: observation.notices };
   }
 
   const result = buildResult(session.model, evaluation, "final");
@@ -892,7 +919,14 @@ export async function finishSession(
   delete session.snapshotState;
   delete session.snapshotResult;
   await saveSession(session, options);
-  return { data: { finished: true, state: finishedState, result }, notices: observation.notices };
+  return {
+    data: {
+      finished: true,
+      state: localizeSessionState(session.model, finishedState, options.locale),
+      result: options.locale === undefined ? result : localize(session.model, result, options.locale) as Result,
+    },
+    notices: observation.notices,
+  };
 }
 
 function compareText(a: string, b: string): number {
@@ -1175,7 +1209,7 @@ export async function deriveSession(
   return {
     data: {
       sessionId: newSessionId,
-      state,
+      state: localizeSessionState(targetLoaded.model, state, options.locale),
       droppedInputs,
       diff,
       baselineUnavailable,

@@ -147,8 +147,17 @@ variables:
     expect(cli("set", "material", "oak", ...args).status).toBe(0);
     expect(cli("next", ...args)).toMatchObject({ status: 0, body: { data: { id: "width" } } });
     expect(cli("set", "width", "120", ...args).status).toBe(0);
+    expect(cli("state", ...args, "--locale", "de")).toMatchObject({
+      status: 0, body: { data: { variables: { width: { name: "Breite" } }, fallbacks: expect.any(Array) } },
+    });
     expect(cli("lines", ...args)).toMatchObject({
       status: 0, body: { data: { status: "provisional", total: 216, items: [{ total: 180 }, { total: 36 }] } },
+    });
+    expect(cli("lines", ...args, "--locale", "de")).toMatchObject({
+      status: 0, body: { data: { status: "provisional", items: [
+        expect.objectContaining({ id: "desk", name: "Schreibtisch" }),
+        expect.objectContaining({ id: "oak_surcharge", name: "Eichenaufpreis" }),
+      ], fallbacks: expect.any(Array) } },
     });
     expect(cli("finish", ...args)).toMatchObject({ status: 0, body: { data: { finished: true, result: { status: "final", total: 216 } } } });
     expect(cli("set", "width", "121", ...args)).toMatchObject({ status: 5, body: { error: { code: "session_finished" } } });
@@ -201,10 +210,10 @@ variables:
     expect(cli("state", "--session", "missing", "--store", dir).status).toBe(3);
     expect(cli("start", model, "--initial-values", "{").status).toBe(1);
     expect(cli("set", "x", "1", "--session", "missing", "--locale", "de")).toMatchObject({
-      status: 1, body: { error: { code: "invalid_usage" } },
+      status: 3, body: { error: { code: "session_not_found" } },
     });
     expect(cli("state", "--session", "missing", "--locale", "de")).toMatchObject({
-      status: 1, body: { error: { code: "invalid_usage" } },
+      status: 3, body: { error: { code: "session_not_found" } },
     });
   });
 

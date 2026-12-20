@@ -42,6 +42,7 @@ export const ChoiceState = z.strictObject({
   id: Id,
   nameKey: z.string().nullable(),
   label: z.string().optional(),
+  name: z.string().optional(),
   available: z.boolean(),
 });
 export type ChoiceState = z.infer<typeof ChoiceState>;
@@ -71,6 +72,8 @@ export const VariableState = z.strictObject({
   section: Id.nullable(),
   nameKey: z.string(),
   descriptionKey: z.string(),
+  name: z.string().optional(),
+  description: z.string().optional(),
   value: Value,
   status: VariableStatus,
   source: VariableSource,
@@ -105,6 +108,8 @@ export interface SectionState {
   id: Id;
   nameKey: string;
   descriptionKey: string;
+  name?: string | undefined;
+  description?: string | undefined;
   parent: Id | null;
   variables: Id[];
   children: SectionState[];
@@ -114,6 +119,8 @@ export const SectionState: z.ZodType<SectionState> = z.lazy(() =>
     id: Id,
     nameKey: z.string(),
     descriptionKey: z.string(),
+    name: z.string().optional(),
+    description: z.string().optional(),
     parent: Id.nullable(),
     variables: z.array(Id),
     children: z.array(SectionState),
@@ -203,6 +210,7 @@ export const State = z.strictObject({
   errors: z.array(EvalError),
   warnings: z.array(Warning),
   completion: Completion,
+  fallbacks: z.array(Fallback).optional(),
 });
 export type State = z.infer<typeof State>;
 
@@ -221,6 +229,8 @@ export const ResultPosition = z.strictObject({
   article: z.string().nullable(),
   nameKey: z.string(),
   descriptionKey: z.string(),
+  name: z.string().optional(),
+  description: z.string().optional(),
   quantity: z.number().nullable(),
   unitPrice: z.number().nullable(),
   total: z.number().nullable(),
@@ -244,5 +254,6 @@ export const Result = z.strictObject({
   total: z.number().nullable(),
   conflicts: z.array(Conflict),
   errors: z.array(EvalError),
+  fallbacks: z.array(Fallback).optional(),
 });
 export type Result = z.infer<typeof Result>;
