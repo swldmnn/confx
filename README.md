@@ -84,6 +84,255 @@ Expressions use strict CEL typing: `int` and `float` don't mix without explicit 
 
 The [cut-to-size panels example](models/cutToSizePanels/cutToSizePanels.yaml) loads products and edge-band prices from tables. For applicable panels, edge banding can be selected per side: front and back follow the panel length; left and right follow its width. The matching edge-band article and availability come from the table data.
 
+## Model reference
+
+### Top-level structure
+
+A model is one YAML file. Required and optional top-level keys:
+
+| Key | Required | Type | Meaning |
+|---|---|---|---|
+| `schemaVersion` | yes | int | Version of the model format (currently `1`). Read first, selects the schema. |
+| `model` | no | string | Short model id, pattern `[A-Za-z][A-Za-z0-9_]*`. Informational only; shown in session states and snapshots, never interpreted. |
+| `modelVersion` | yes | string | Free-form version label set by the author (e.g. `"1.0"`, `"2024-12-20"`). Informational only. |
+| `defaultLocale` | if `translations` present | string | Fallback locale (e.g. `"en"`). Must match a key in `translations`. |
+| `translations` | no | map | Locale to translation file mapping, relative to the model file. Without it, the model has no localized text and all ids fall back to themselves. |
+| `sections` | no | list | List of section objects for grouping variables in the UI. |
+| `variables` | yes | list | List of variable objects. At least one required. |
+| `rules` | no | list | List of rule objects to compute values and enforce constraints. |
+| `pricing` | if `items` present | object | Price settings: `{currency: string, pricePrecision?: int}`. Required only if `items` is declared. |
+| `items` | no | list | List of item/position templates to generate order lines. |
+| `tables` | no | list | List of table declarations for reference data. Table row data is supplied at session time. |
+
+Ids are unique within their namespace: variables, sections, items, and tables share one namespace and cannot have duplicate ids. Reserved identifier `set` cannot be used as a variable, section, item or table id.
+
+### Variables
+
+Each variable represents a parameter, internal value, or output. Minimal example:
+
+```yaml
+variables:
+  - id: width
+    kind: parameter
+    type: int
+    min: 60
+    max: 200
+    mandatory: true
+```
+
+**Variable fields:**
+
+| Field | Allowed kinds | Type | Meaning |
+|---|---|---|---|
+| `id` | all | string | Unique id: `[A-Za-z][A-Za-z0-9_]*`. Cannot be a reserved identifier. |
+| `kind` | all | enum | `parameter` (user input), `internal` (helper value), or `output` (computed result). |
+| `type` | all | enum | `int` (64-bit signed), `float` (IEEE double), `string`, `bool`, or `choice`. |
+| `section` | all | string | Optional id of a section this variable belongs to. |
+| `nameKey` | all | string | Optional translation id for the display name (defaults to `{id}.name`). |
+| `descriptionKey` | all | string | Optional translation id for the description (defaults to `{id}.description`). |
+| `default` | all | varies | Constant value for parameters and constant internals; selection fallback for calculated internals. |
+| `order` | parameter | int | Optional sort order among siblings in the same section or top level. Without `order`, declaration order applies. |
+| `mandatory` | parameter | bool | Default `false`. If `true`, the user must set a value before finishing. |
+| `min`, `max` | int/float parameter | int/float | Optional bounds. Applied to user input; can be changed by rules. |
+| `format` | string parameter | string | Optional regex pattern. String must match exactly (anchors added automatically). E.g. `^[A-Z]{3}$` becomes `^(?:^[A-Z]{3}$)(?![\s\S])`. Violations reported as `pattern_mismatch` conflicts. |
+| `precision` | float | int (0–12) | Optional. Rounds calculated values to N decimals (half away from zero). Does not round user inputs or constant defaults. |
+| `choices` | choice | list | List of `{id, nameKey?}` choice objects. Mutually exclusive with `choicesFrom`. |
+| `choicesFrom` | choice parameter | object | `{table, when?, textColumn?}`. Derives choices from a table. Mutually exclusive with `choices`. |
+| `multiple` | choice | bool | Default `false`. If `true`, the value is a list of choice ids. Empty list means unset. |
+
+**Kind and type matrix—allowed fields:**
+
+|  | parameter | internal | output |
+|---|---|---|---|
+| `id`, `kind`, `type`, `section` | ✓ | ✓ | ✓ |
+| `nameKey`, `descriptionKey` | ✓ | ✓ | ✓ |
+| `default` | optional | required if no rules | ✗ |
+| `order` | ✓ | ✗ | ✗ |
+| `mandatory` | ✓ | ✗ | ✗ |
+| `min`, `max` | int/float only | ✗ | ✗ |
+| `format` | string only | ✗ | ✗ |
+| `precision` | float only | float only | float only |
+| `choices`, `choicesFrom`, `multiple` | choice only | choice only | choice only |
+
+**Key constraints:**
+
+- **Parameters** are user inputs. Only parameters can have constraints (`min`, `max`, `format`) and availability rules.
+- **Internals** are helper values. A constant internal has a fixed `default`. A calculated internal is assigned by rules and uses `default` as the fallback when no rule matches.
+- **Outputs** are computed results, always assigned by rules. At least one rule must target each output id.
+- **Choice variables** declare one of `choices` (static list) or `choicesFrom` (table-driven). Cannot declare both.
+- **String parameters** accept empty strings as valid input. Use `format: ".+"` to require non-empty.
+- **Multiple choice** values are lists. Empty `[]` counts as unset. Setting `multiple: true` defaults to `multiple: false` in parsing (not coerced); declare it explicitly.
+
+### Rules
+
+Rules compute values and enforce constraints. Each rule targets one aspect of one variable.
+
+```yaml
+rules:
+  - id: price_rule
+    target: price
+    expr: width * pricePerUnit
+  - target: width.max
+    when: material == "steel"
+    expr: '160'
+  - target: color.available
+    expr: material != "wood"
+  - target: finish.choices.glossy.available
+    when: material == "steel"
+    expr: 'true'
+```
+
+**Rule fields:**
+
+| Field | Required | Type | Meaning |
+|---|---|---|---|
+| `id` | no | string | Optional explicit rule id: `[A-Za-z][A-Za-z0-9_]*`, globally unique. If omitted, generated as `<target>#<n>` (position among rules of that target). Cannot contain `#` to avoid collision with generated ids. |
+| `target` | yes | string | Variable or attribute to assign: `{id}`, `{id}.min`, `{id}.max`, `{id}.available`, or `{id}.choices.{choiceId}.available`. |
+| `expr` | yes | string | CEL expression (strict CEL syntax). Result type must match the target. For `min`/`max`, must be int/float. For others, must be bool (availability) or the variable's type (value). |
+| `when` | no | string | Optional guard: a CEL bool expression. If false, this rule is skipped; the next matching rule is tried. If `unknown` (depends on unset input), fallback is used (default value for internals, static value for attributes, `unknown` for outputs). |
+
+**Evaluation semantics:**
+
+1. Rules for one target are tried in declaration order.
+2. The first rule whose `when` guard is true (or absent) is active; only its `expr` is evaluated.
+3. No guard ever evaluates to `unknown`: if a guard needs an unset variable, that variable is absent from the CEL context and the guard throws, triggering fallback.
+4. A rule without `when` is the default fallback and must come last for its target. A rule after an unguarded rule is unreachable (validator error).
+5. If no rule matches, the target falls back to the static declaration: a parameter's constraint/availability, an internal's default, or `unknown` for an output without a default fallback.
+6. Rule expression errors and type mismatches are reported but do not crash; the target becomes `error`.
+
+**Allowed targets:**
+
+| Target form | Variable kinds | Meaning |
+|---|---|---|
+| `{id}` | internal, output | Assign the variable a calculated value. |
+| `{id}.min`, `{id}.max` | parameter (int/float) | Constrain numeric bounds. Result must be int (for int) or float (for float). |
+| `{id}.available` | parameter | Control availability: bool expression. `true` = available, `false` = unavailable. Unknown guard makes the parameter status `undecided`. |
+| `{id}.choices.{choiceId}.available` | parameter (choice with static `choices` only) | Control per-choice availability for static choice lists. Not supported with `choicesFrom`. |
+| `{id}.choices` (row filter) | parameter (choicesFrom only) | Advanced: filters table rows via a `when:` condition (3.12 in CORE_SPEC). |
+
+### Items (order lines)
+
+Items define the order lines returned in the result. Each item is a template for one line and can be conditional.
+
+```yaml
+items:
+  - id: desk_item
+    article: deskArticle
+    nameKey: desk_item.name
+    descriptionKey: desk_item.description
+    when: has(set.material)
+    quantity: 1
+    price: 'width * pricePerCm'
+    data:
+      taxClass: standard
+```
+
+**Item fields:**
+
+| Field | Required | Type | Meaning |
+|---|---|---|---|
+| `id` | yes | string | Unique item id: `[A-Za-z][A-Za-z0-9_]*`. |
+| `nameKey` | yes | string | Translation id for the item name. |
+| `descriptionKey` | yes | string | Translation id for the item description. |
+| `when` | no | string | Optional guard (CEL bool). If `false`, the item is omitted. If `unknown` or `error`, the item is listed but marked incomplete/error and blocks finishing. |
+| `article` | yes | string or expr | Item article code. Can be a string literal or a CEL expression resolving to a string (e.g. `deskArticle` variable). |
+| `quantity` | yes | int or expr | Quantity to order. Must resolve to a positive integer. Can be a literal or expression. |
+| `price` | yes | float or expr | Unit price (not total). Result is rounded to `pricePrecision` decimals before line-total calculation. Expression, e.g. `width * 1.5`. |
+| `data` | no | map | Additional data fields (string/number/bool or textKey references). Used for attributes like tax class, custom fields, etc. Unknown data alone does not block finishing. |
+
+**Item semantics:**
+
+- **Order:** items appear in the result in declaration order.
+- **Conditional inclusion:** a `false` guard omits the item entirely (no line in result). `Unknown` or `error` guards make the item incomplete/error and block finishing. Unknown optional data alone does not block.
+- **Pricing:** line total = quantity × unit price (after rounding unit price to `pricePrecision`). All arithmetic is in integer minor units for exact results. Result total is the sum of all line totals.
+- **Origin:** automatically derived from dependencies. It lists all parameters the item (guard, article, quantity, price, data) transitively depends on.
+- **Taint:** an item is marked `tainted` if its guard or any field statically depends on a conflicting parameter value.
+
+### Sections
+
+Sections group related variables for UI organization.
+
+```yaml
+sections:
+  - id: dimensions
+    nameKey: dimensions.name
+    descriptionKey: dimensions.description
+  - id: options
+    parent: dimensions
+    nameKey: options.name
+```
+
+**Section fields:**
+
+| Field | Required | Type | Meaning |
+|---|---|---|---|
+| `id` | yes | string | Unique section id: `[A-Za-z][A-Za-z0-9_]*`. |
+| `nameKey` | yes | string | Translation id for the section name. |
+| `descriptionKey` | yes | string | Translation id for the section description. |
+| `parent` | no | string | Optional parent section id for nesting. Creates a tree structure. |
+
+Sections are purely organizational and do not affect evaluation logic.
+
+### Tables
+
+Tables declare reference data (e.g. product catalog, pricing tables) whose rows are supplied externally at session time, not in the model.
+
+```yaml
+tables:
+  - id: products
+    source: data/products.json
+    columns:
+      - {id: productId, type: string}
+      - {id: name, type: string}
+      - {id: price, type: float}
+```
+
+**Table fields:**
+
+| Field | Required | Type | Meaning |
+|---|---|---|---|
+| `id` | yes | string | Unique table id: `[A-Za-z][A-Za-z0-9_]*`. Can be referenced in `choicesFrom` or as CEL `tables.{id}`. |
+| `source` | no | string | Relative path to a JSON file for local testing (session loads from external data, not this file). |
+| `version` | no | string | Informational version label (e.g. `"2024-12-20"`) for auditing table changes. |
+| `columns` | yes | list | List of column definitions: `{id: string, type: string, nameKey?: string}`. Type is `string`, `int`, `float`, or `bool`. |
+| `keyColumn` | no | string | Column id used as the row key (defaults to first column). Row keys must be unique. |
+| `textColumn` | no | string | Column id for choice labels when used in `choicesFrom`. |
+
+**Using tables in rules:**
+
+Tables can be referenced directly in expressions as `tables.{tableId}` (a list of row objects with typed columns) or indirectly via `choicesFrom`:
+
+```yaml
+# Direct reference
+- target: totalPrice
+  expr: 'sum(tables.products.map(r, r.price))'
+
+# Choice parameter
+- id: productParam
+  kind: parameter
+  type: choice
+  choicesFrom:
+    table: products
+    textColumn: name       # row[name] becomes the choice label in localized output
+```
+
+### Pricing
+
+The `pricing` object configures result formatting and rounding.
+
+```yaml
+pricing:
+  currency: EUR
+  pricePrecision: 2
+```
+
+**Pricing fields:**
+
+| Field | Required | Type | Meaning |
+|---|---|---|---|
+| `currency` | yes | string | Currency code (e.g. `"EUR"`, `"USD"`). Included in results but not interpreted by the engine. |
+| `pricePrecision` | no | int (0–12) | Decimal places for rounding unit prices (default `2`). Applied to all price expressions before line-total calculation. |
+
 ## Evaluation in brief
 
 The normative rules are in [`specs/CORE_SPEC.md` §3–4](specs/CORE_SPEC.md). The essentials:
