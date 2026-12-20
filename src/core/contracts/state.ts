@@ -46,6 +46,18 @@ export const ChoiceState = z.strictObject({
 });
 export type ChoiceState = z.infer<typeof ChoiceState>;
 
+export const LocalizedChoiceState = ChoiceState.extend({
+  name: z.string(),
+});
+export type LocalizedChoiceState = z.infer<typeof LocalizedChoiceState>;
+
+export const Fallback = z.strictObject({
+  key: Id,
+  requested: z.string(),
+  usedLocale: z.string().nullable(),
+});
+export type Fallback = z.infer<typeof Fallback>;
+
 export const DefaultRejected = z.strictObject({
   reason: ConflictKind,
   ruleId: z.string().nullable(),
@@ -75,6 +87,13 @@ export const VariableState = z.strictObject({
 });
 export type VariableState = z.infer<typeof VariableState>;
 
+export const LocalizedVariableState = VariableState.extend({
+  name: z.string(),
+  description: z.string(),
+  choices: z.array(LocalizedChoiceState).optional(),
+});
+export type LocalizedVariableState = z.infer<typeof LocalizedVariableState>;
+
 export const TargetState = z.strictObject({
   rules: z.array(z.string()),
   active: z.string().nullable(),
@@ -98,6 +117,24 @@ export const SectionState: z.ZodType<SectionState> = z.lazy(() =>
     parent: Id.nullable(),
     variables: z.array(Id),
     children: z.array(SectionState),
+  }),
+);
+
+export interface LocalizedSectionState extends Omit<SectionState, "children"> {
+  name: string;
+  description: string;
+  children: LocalizedSectionState[];
+}
+export const LocalizedSectionState: z.ZodType<LocalizedSectionState> = z.lazy(() =>
+  z.strictObject({
+    id: Id,
+    nameKey: z.string(),
+    descriptionKey: z.string(),
+    name: z.string(),
+    description: z.string(),
+    parent: Id.nullable(),
+    variables: z.array(Id),
+    children: z.array(LocalizedSectionState),
   }),
 );
 
@@ -193,6 +230,12 @@ export const ResultPosition = z.strictObject({
   errorDerived: z.boolean(),
 });
 export type ResultPosition = z.infer<typeof ResultPosition>;
+
+export const LocalizedResultPosition = ResultPosition.extend({
+  name: z.string(),
+  description: z.string(),
+});
+export type LocalizedResultPosition = z.infer<typeof LocalizedResultPosition>;
 
 export const Result = z.strictObject({
   status: ResultStatus,

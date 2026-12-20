@@ -6,6 +6,14 @@ import { ConfxError } from "./errors.js";
 import { compileDependencyGraph, expressionReferences } from "./evaluation.js";
 import { INT_MAX, celTypeForVariable, createExpressionEnvironment, roundHalfAwayFromZero } from "./expression.js";
 import type { DataIssue, ValidationDiagnostic } from "./contracts/audit.js";
+import type {
+  Fallback,
+  LocalizedResultPosition,
+  LocalizedSectionState,
+  LocalizedVariableState,
+  Result,
+  State,
+} from "./contracts/state.js";
 
 export const Id = z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/);
 export type Id = z.infer<typeof Id>;
@@ -362,6 +370,97 @@ function parseTranslations(text: string, locale: string): Record<string, string>
     }
   }
   return parsed as Record<string, string>;
+}
+
+export type LocalizedState = Omit<State, "variables" | "sections"> & {
+  variables: Record<string, LocalizedVariableState>;
+  sections: LocalizedSectionState[];
+  fallbacks: Fallback[];
+};
+
+export type LocalizedResult = Omit<Result, "items"> & {
+  items: LocalizedResultPosition[];
+  fallbacks: Fallback[];
+};
+
+export function localize(model: Model, stateOrResult: State | Result, locale: string): LocalizedState | LocalizedResult {
+  const translations = model.translations;
+  if (!translations || !Object.hasOwn(translations, locale)) {
+    throw new ConfxError("invalid_argument", "Unsupported locale", { argument: "locale", reason: "unsupported" });
+  }
+
+  const contents = getTranslationContents(model);
+  const parsedLocale: Record<string, Record<string, string>> = {};
+  for (const [declaredLocale, content] of Object.entries(contents)) {
+    parsedLocale[declaredLocale] = parseTranslations(content, declaredLocale);
+  }
+  const requested = parsedLocale[locale] ?? {};
+  const defaultLocale = model.defaultLocale;
+  const fallbackLocale = defaultLocale ? (parsedLocale[defaultLocale] ?? {}) : {};
+  const fallbacks = new Map<string, Fallback>();
+
+  const resolveText = (key: string, requestedLocale: string): string => {
+    if (Object.hasOwn(requested, key)) return requested[key]!;
+    if (Object.hasOwn(fallbackLocale, key)) {
+      if (!fallbacks.has(key)) {
+        fallbacks.set(key, { key, requested: requestedLocale, usedLocale: defaultLocale ?? null });
+      }
+      return fallbackLocale[key]!;
+    }
+    if (!fallbacks.has(key)) {
+      fallbacks.set(key, { key, requested: requestedLocale, usedLocale: null });
+    }
+    return key;
+  };
+
+  if ("variables" in stateOrResult) {
+    const state = structuredClone(stateOrResult);
+    const variables: Record<string, LocalizedVariableState> = {};
+    for (const [id, variable] of Object.entries(state.variables)) {
+      variables[id] = {
+        ...variable,
+        name: resolveText(variable.nameKey, locale),
+        description: resolveText(variable.descriptionKey, locale),
+        choices: variable.choices?.map((choice) => ({
+          ...choice,
+          name: choice.label !== undefined
+            ? choice.label
+            : choice.nameKey === null
+              ? choice.id
+              : resolveText(choice.nameKey, locale),
+        })),
+      };
+    }
+
+    const localizeSection = (section: State["sections"][number]): LocalizedSectionState => ({
+      ...section,
+      name: resolveText(section.nameKey, locale),
+      description: resolveText(section.descriptionKey, locale),
+      children: section.children.map(localizeSection),
+    });
+
+    return {
+      ...state,
+      variables,
+      sections: state.sections.map(localizeSection),
+      fallbacks: [...fallbacks.values()],
+    };
+  }
+
+  const result = structuredClone(stateOrResult);
+  const items: LocalizedResultPosition[] = result.items.map((item) => ({
+    ...item,
+    name: resolveText(item.nameKey, locale),
+    description: resolveText(item.descriptionKey, locale),
+    data: Object.fromEntries(Object.entries(item.data).map(([key, entry]) => [
+      key,
+      typeof entry === "object" && entry !== null && "textKey" in entry
+        ? resolveText(entry.textKey, locale)
+        : entry,
+    ])),
+  }));
+
+  return { ...result, items, fallbacks: [...fallbacks.values()] };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

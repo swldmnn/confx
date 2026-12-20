@@ -4,12 +4,12 @@ export { ConfxError, isConfxError } from "./errors.js";
 export { engineVersion, SUPPORTED_SCHEMA_VERSIONS } from "./version.js";
 export {
   Choice, ChoicesFrom, Id as ModelId, Item, Model, Pricing, Rule, Section, Table, TableColumn, Variable,
-  getTranslationContents, loadModel, validateModel, hashModel, hashTableData, validateTableData,
+  getTranslationContents, loadModel, validateModel, localize, hashModel, hashTableData, validateTableData,
 } from "./model.js";
 export type {
   Choice as ChoiceModel, ChoicesFrom as ChoicesFromModel, Item as ItemModel, Model as ModelDocument,
   Pricing as PricingModel, Rule as RuleModel, Section as SectionModel, Table as TableModel,
-  TableColumn as TableColumnModel, Variable as VariableModel,
+  TableColumn as TableColumnModel, Variable as VariableModel, LocalizedState, LocalizedResult,
 } from "./model.js";
 export {
   ExpressionEnvironment, INT_MIN, INT_MAX, celContext, celTypeForVariable, createExpressionEnvironment,

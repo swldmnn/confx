@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { hashModel, loadModel, validateModel } from "../src/core/index.js";
+import { evaluate, hashModel, localize, loadModel, validateModel } from "../src/core/index.js";
 
 const minimal = `
 schemaVersion: 1
@@ -342,5 +342,57 @@ variables:
   - {id: width, kind: parameter, type: int}
 `;
     expect(hashModel(a, { en: "name: Width\n" })).toEqual(hashModel(b, { en: "name: Width\n" }));
+  });
+
+  test("localizes state and result texts with locale and id fallbacks", () => {
+    const model = loadModel(`
+schemaVersion: 1
+modelVersion: "1"
+defaultLocale: en
+translations: {en: i18n/en.yaml, de: i18n/de.yaml}
+sections:
+  - {id: dimensions}
+variables:
+  - {id: width, kind: parameter, type: int, section: dimensions}
+pricing: {currency: EUR}
+items:
+  - {id: panel, article: '"PANEL"', price: '1.0', data: {label: {textKey: '"common.panel"'}}}
+`, {
+      en: "dimensions.name: Dimensions\nwidth.name: Width\npanel.name: Panel\n",
+      de: "width.name: Breite\n",
+    });
+    const evaluation = evaluate(model, {});
+    const state = localize(model, evaluation.state, "de");
+    expect(state).toMatchObject({
+      variables: {
+        width: { name: "Breite", description: "width.description" },
+      },
+      sections: [{ name: "Dimensions", description: "dimensions.description" }],
+      fallbacks: expect.arrayContaining([
+        { key: "width.description", requested: "de", usedLocale: null },
+        { key: "dimensions.name", requested: "de", usedLocale: "en" },
+        { key: "dimensions.description", requested: "de", usedLocale: null },
+      ]),
+    });
+
+    const result = localize(model, {
+      status: "provisional",
+      currency: "EUR",
+      items: [{
+        id: "panel", status: "ok", article: "PANEL", nameKey: "panel.name", descriptionKey: "panel.description",
+        quantity: 1, unitPrice: 1, total: 1,
+        data: { label: { textKey: "common.panel" } }, origin: [], tainted: false, errorDerived: false,
+      }],
+      total: 1,
+      conflicts: [],
+      errors: [],
+    }, "de");
+    expect(result).toMatchObject({
+      items: [{ name: "Panel", description: "panel.description", data: { label: "common.panel" } }],
+      fallbacks: expect.arrayContaining([
+        { key: "panel.description", requested: "de", usedLocale: null },
+        { key: "common.panel", requested: "de", usedLocale: null },
+      ]),
+    });
   });
 });
