@@ -2,6 +2,9 @@ const $ = (selector) => document.querySelector(selector);
 const message = $("#message");
 let current;
 let busy = false;
+let sessionValidation = 0;
+let validSessionPath = null;
+let validationTimer;
 
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -37,14 +40,28 @@ async function command(action, fields = {}) {
     const response = await fetch("/api", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action, ...fields }),
+      body: JSON.stringify({
+        action,
+        ...(current && action !== "start" && action !== "load" ? { storeDir: current.storeDir } : {}),
+        ...fields,
+      }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : JSON.stringify(data.error));
-    current = { ...data, model: action === "start" ? data.model : current.model };
-    if (action === "start") $("#model-path").value = current.model.path;
+    current = { ...data, model: data.model ?? current?.model };
+    if (data.model && data.model.path !== "<embedded>") $("#model-path").value = data.model.path;
+    if (action === "load" || action === "clone") {
+      $("#session-path").value = data.sessionPath;
+      validateSessionFile();
+    }
     render();
-    if (data.notices.length) message.textContent = `Notices: ${JSON.stringify(data.notices)}`;
+    const observations = [...data.notices];
+    if (data.derivation?.droppedInputs.length) observations.push({ droppedInputs: data.derivation.droppedInputs });
+    if (data.derivation?.baselineUnavailable) observations.push({ baselineUnavailable: data.derivation.baselineUnavailable });
+    if (data.derivation?.flags.modelChanged || data.derivation?.flags.engineChanged) {
+      observations.push({ derivationFlags: data.derivation.flags });
+    }
+    if (observations.length) message.textContent = `Notices: ${JSON.stringify(observations)}`;
     else if (action === "finish" && data.state.status !== "finished") message.textContent = "Finish refused: resolve the blockers below.";
   } catch (error) {
     message.textContent = action === "start"
@@ -55,8 +72,11 @@ async function command(action, fields = {}) {
     busy = false;
     $("#model-path").disabled = false;
     $("#choose-model").disabled = false;
+    $("#session-path").disabled = false;
+    $("#choose-session").disabled = false;
+    $("#load-session").disabled = validSessionPath !== $("#session-path").value.trim();
     if (current) render();
-    else $("#new-session").disabled = false;
+    validateModelFile();
   }
 }
 
@@ -66,6 +86,7 @@ function update(id, value) {
 
 let browseRequest = 0;
 let browseParent = null;
+let browseKind = "model";
 async function browseDirectory(fields) {
   const request = ++browseRequest;
   const list = $("#browse-list");
@@ -78,7 +99,7 @@ async function browseDirectory(fields) {
     const response = await fetch("/api", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "browse", ...fields }),
+      body: JSON.stringify({ action: "browse", kind: browseKind, ...fields }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : JSON.stringify(data.error));
@@ -94,13 +115,13 @@ async function browseDirectory(fields) {
       button.addEventListener("click", () => {
         if (entry.type === "directory") browseDirectory({ directory: entry.path });
         else {
-          $("#model-path").value = entry.path;
+          $(browseKind === "session" ? "#session-path" : "#model-path").value = entry.path;
           $("#file-chooser").close();
         }
       });
       return button;
     }));
-    status.textContent = data.entries.length ? "" : "No directories or YAML files.";
+    status.textContent = data.entries.length ? "" : `No directories or ${browseKind === "session" ? "JSON" : "YAML"} files.`;
   } catch (error) {
     if (request !== browseRequest) return;
     status.textContent = `Could not browse: ${error.message}`;
@@ -207,6 +228,7 @@ function render() {
   $("#session").hidden = false;
   $("#new-session").disabled = false;
   $("#refresh").disabled = false;
+  $("#clone").disabled = false;
   $("#session-info").textContent = `Session ${state.sessionId} · ${state.status} · model ${state.model ?? "unnamed"} ${state.modelVersion}`;
   const parameters = $("#parameters");
   const ungrouped = Object.values(state.variables).filter((variable) => variable.kind === "parameter" && variable.section === null);
@@ -266,19 +288,74 @@ function validateModelFile() {
   return true;
 }
 
-$("#new-session").addEventListener("click", () => command("start", { modelPath: $("#model-path").value.trim() }));
-$("#choose-model").addEventListener("click", () => {
+async function validateSessionFile() {
+  const request = ++sessionValidation;
+  const path = $("#session-path").value.trim();
+  validSessionPath = null;
+  $("#load-session").disabled = true;
+  $("#session-path-status").textContent = "";
+  if (!path.endsWith(".json")) return;
+  try {
+    const response = await fetch("/api", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "session-file", sessionPath: path }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : JSON.stringify(data.error));
+    if (request !== sessionValidation || path !== $("#session-path").value.trim()) return;
+    validSessionPath = path;
+    $("#load-session").disabled = busy;
+  } catch (error) {
+    if (request !== sessionValidation || path !== $("#session-path").value.trim()) return;
+    $("#session-path-status").textContent = `Invalid session file: ${error.message}`;
+    $("#session-path-status").className = "error";
+  }
+}
+
+function openChooser(kind) {
+  browseKind = kind;
+  browseParent = null;
+  $("#file-chooser-title").textContent = `Choose a ${kind === "session" ? "session" : "model"} file`;
+  $("#browse-list").setAttribute("aria-label", `Directories and ${kind === "session" ? "session" : "model"} files`);
   $("#file-chooser").showModal();
-  const modelPath = $("#model-path").value.trim();
-  browseDirectory(modelPath ? { modelPath } : {});
-});
+  const path = $(kind === "session" ? "#session-path" : "#model-path").value.trim();
+  browseDirectory(path ? { [kind === "session" ? "sessionPath" : "modelPath"]: path } : {});
+}
+
+$("#new-session").addEventListener("click", () => command("start", { modelPath: $("#model-path").value.trim() }));
+$("#choose-model").addEventListener("click", () => openChooser("model"));
+$("#choose-session").addEventListener("click", () => openChooser("session"));
+$("#load-session").addEventListener("click", () => command("load", { sessionPath: $("#session-path").value.trim() }));
 $("#browse-up").addEventListener("click", () => browseDirectory({ directory: browseParent }));
 $("#browse-cancel").addEventListener("click", () => $("#file-chooser").close());
-$("#file-chooser").addEventListener("close", () => { 
-  browseRequest++; 
-  validateModelFile();
+$("#file-chooser").addEventListener("close", () => {
+  browseRequest++;
+  if (browseKind === "session") validateSessionFile();
+  else validateModelFile();
 });
 $("#model-path").addEventListener("change", validateModelFile);
+$("#session-path").addEventListener("input", () => {
+  sessionValidation++;
+  validSessionPath = null;
+  $("#load-session").disabled = true;
+  $("#session-path-status").textContent = "";
+  clearTimeout(validationTimer);
+  validationTimer = setTimeout(validateSessionFile, 200);
+});
 $("#refresh").addEventListener("click", () => command("state", { sessionId: current.state.sessionId }));
+$("#clone").addEventListener("click", () => command("clone", { sessionId: current.state.sessionId }));
 $("#finish").addEventListener("click", () => command("finish", { sessionId: current.state.sessionId }));
 validateModelFile();
+fetch("/api", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ action: "config" }),
+}).then(async (response) => {
+  const data = await response.json();
+  if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : JSON.stringify(data.error));
+  if ($("#session-path").value === ".confx") $("#session-path").value = data.storeDir;
+}).catch((error) => {
+  $("#session-path-status").textContent = `Could not determine session directory: ${error.message}`;
+  $("#session-path-status").className = "error";
+});

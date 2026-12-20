@@ -1,13 +1,21 @@
 import { createServer } from "node:http";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ConfxError,
+  deriveSession,
   FileModelSource,
   finishSession,
   getOrderLines,
   getState,
+  InputDefinition,
+  JsonSessionStore,
+  Model,
+  ModelReference,
+  Result,
+  SessionState,
+  Value,
   resetParameter,
   setParameter,
   startSession,
@@ -15,6 +23,7 @@ import {
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const defaultModelPath = resolve(process.argv[2] ?? resolve(directory, "../tests/golden/core/desk/model.yaml"));
+const defaultStoreDir = resolve(process.env.CONFX_STORE ?? ".confx");
 const portText = process.env.CONFX_DEV_PORT ?? "3000";
 if (!/^\d+$/.test(portText) || Number(portText) > 65535) throw new Error("CONFX_DEV_PORT must be a port number from 0 to 65535");
 const port = Number(portText);
@@ -56,8 +65,14 @@ function requiredString(body, key) {
 }
 
 async function browse(body) {
+  const kind = body.kind ?? "model";
+  if (kind !== "model" && kind !== "session") throw new RequestError("Invalid file type");
+  const selected = kind === "session" ? body.sessionPath : body.modelPath;
+  const initial = selected === undefined || selected === ""
+    ? (kind === "session" ? defaultStoreDir : defaultModelPath)
+    : resolve(requiredString(body, kind === "session" ? "sessionPath" : "modelPath"));
   const path = body.directory === undefined
-    ? dirname(body.modelPath === undefined ? defaultModelPath : resolve(requiredString(body, "modelPath")))
+    ? (kind === "session" && !initial.endsWith(".json") ? initial : dirname(initial))
     : resolve(requiredString(body, "directory"));
   let contents;
   try {
@@ -80,7 +95,9 @@ async function browse(body) {
       }
     }
     if (type.isDirectory()) return { name: entry.name, path: entryPath, type: "directory" };
-    if (type.isFile() && /\.ya?ml$/i.test(entry.name)) return { name: entry.name, path: entryPath, type: "file" };
+    if (type.isFile() && (kind === "session" ? entry.name.endsWith(".json") : /\.ya?ml$/i.test(entry.name))) {
+      return { name: entry.name, path: entryPath, type: "file" };
+    }
     return null;
   }));
   const visible = entries.filter((entry) => entry !== null);
@@ -89,10 +106,65 @@ async function browse(body) {
   return { directory: path, parent: parent === path ? null : parent, entries: visible };
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+async function sessionFile(path) {
+  const absolute = resolve(path);
+  const filename = basename(absolute);
+  if (!filename.endsWith(".json") || filename === ".json") throw new RequestError("Select a session JSON file");
+  let contents;
+  try {
+    contents = await readFile(absolute, "utf8");
+  } catch (error) {
+    if (["ENOENT", "EISDIR", "ENOTDIR", "EACCES", "EPERM"].includes(error.code)) {
+      throw new RequestError(`Cannot read session file: ${error.message}`);
+    }
+    throw error;
+  }
+  let session;
+  try {
+    session = JSON.parse(contents);
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new RequestError("Invalid session JSON");
+    throw error;
+  }
+  const sessionId = filename.slice(0, -5);
+  if (!isRecord(session) || session.sessionId !== sessionId
+    || !["unfinished", "finished"].includes(session.status)
+    || !isRecord(session.inputs) || typeof session.modelText !== "string"
+    || Object.values(session.inputs).some((value) => value === null || !Value.safeParse(value).success)
+    || !isRecord(session.translations) || Object.values(session.translations).some((value) => typeof value !== "string")
+    || !Model.safeParse(session.model).success
+    || (session.modelSource !== undefined && !ModelReference.safeParse(session.modelSource).success)
+    || (session.inputDefinitions !== undefined && (!isRecord(session.inputDefinitions)
+      || Object.values(session.inputDefinitions).some((definition) => !InputDefinition.safeParse(definition).success)))
+    || (session.status === "finished" && (isRecord(session.snapshot)
+      ? !SessionState.safeParse(session.snapshot.state).success || !Result.safeParse(session.snapshot.result).success
+        || !ModelReference.safeParse(session.snapshot.model).success || session.snapshot.model.kind !== "embedded"
+      : !SessionState.safeParse(session.snapshotState).success || !Result.safeParse(session.snapshotResult).success))) {
+    throw new RequestError("Invalid session file or session ID does not match filename");
+  }
+  return { path: absolute, storeDir: dirname(absolute), sessionId };
+}
+
+async function sessionModel(storeDir, sessionId) {
+  const session = await new JsonSessionStore(storeDir).load(sessionId);
+  if (session.status === "finished" && session.snapshot?.model) {
+    return { path: session.modelSource.kind === "path" ? session.modelSource.path : "<embedded>", text: session.snapshot.model.model };
+  }
+  return { path: session.modelSource.kind === "path" ? session.modelSource.path : "<embedded>", text: session.modelText };
+}
+
 async function execute(action, body) {
+  if (action === "config") return { storeDir: defaultStoreDir };
   if (action === "browse") return browse(body);
+  if (action === "session-file") return sessionFile(requiredString(body, "sessionPath"));
   let response;
   let model;
+  let derivation;
+  let storeDir = body.storeDir === undefined ? defaultStoreDir : resolve(requiredString(body, "storeDir"));
   if (action === "start") {
     const modelPath = resolve(body.modelPath === undefined ? defaultModelPath : requiredString(body, "modelPath"));
     const source = new FileModelSource();
@@ -104,21 +176,40 @@ async function execute(action, body) {
         return contents;
       },
     };
-    const started = await startSession(modelPath, { modelSource });
+    storeDir = defaultStoreDir;
+    const started = await startSession(modelPath, { modelSource, storeDir });
     response = { data: started.data.state, notices: started.notices };
     model = { path: modelPath, text: modelText };
+  } else if (action === "load") {
+    const file = await sessionFile(requiredString(body, "sessionPath"));
+    storeDir = file.storeDir;
+    response = await getState(file.sessionId, { storeDir });
+    model = await sessionModel(storeDir, file.sessionId);
   } else {
     const sessionId = requiredString(body, "sessionId");
-    if (action === "state") response = await getState(sessionId);
-    else if (action === "set") response = await setParameter(sessionId, requiredString(body, "id"), body.value);
-    else if (action === "reset") response = await resetParameter(sessionId, requiredString(body, "id"));
+    if (action === "state") response = await getState(sessionId, { storeDir });
+    else if (action === "set") response = await setParameter(sessionId, requiredString(body, "id"), body.value, { storeDir });
+    else if (action === "reset") response = await resetParameter(sessionId, requiredString(body, "id"), { storeDir });
     else if (action === "finish") {
-      const finished = await finishSession(sessionId);
+      const finished = await finishSession(sessionId, { storeDir });
       response = { data: finished.data.state, notices: finished.notices };
+    } else if (action === "clone") {
+      const derived = await deriveSession(sessionId, { storeDir });
+      response = { data: derived.data.state, notices: derived.notices };
+      derivation = {
+        droppedInputs: derived.data.droppedInputs,
+        baselineUnavailable: derived.data.baselineUnavailable,
+        flags: derived.data.flags,
+      };
+      model = await sessionModel(storeDir, response.data.sessionId);
     } else throw new RequestError("Unknown action");
   }
-  const lines = await getOrderLines(response.data.sessionId);
-  return { state: response.data, result: lines.data, notices: [...response.notices, ...lines.notices], ...(model && { model }) };
+  const lines = await getOrderLines(response.data.sessionId, { storeDir });
+  return {
+    state: response.data, result: lines.data, storeDir,
+    sessionPath: join(storeDir, `${response.data.sessionId}.json`),
+    notices: [...response.notices, ...lines.notices], ...(model && { model }), ...(derivation && { derivation }),
+  };
 }
 
 const server = createServer(async (request, response) => {
@@ -157,7 +248,7 @@ const server = createServer(async (request, response) => {
   }
   try {
     const action = requiredString(body, "action");
-    if (!["browse", "start", "state", "set", "reset", "finish"].includes(action)) throw new RequestError("Unknown action");
+    if (!["config", "browse", "session-file", "load", "clone", "start", "state", "set", "reset", "finish"].includes(action)) throw new RequestError("Unknown action");
     const result = await serialize(() => execute(action, body));
     send(response, 200, result);
   } catch (error) {

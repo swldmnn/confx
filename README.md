@@ -194,16 +194,18 @@ pnpm check        # typecheck, lint, test and build
 
 ### Development UI
 
-Run `pnpm dev:ui` and open `http://127.0.0.1:3000/`. It starts the desk fixture by default;
-enter a different model file path or use **Choose file**, then click **New session** to switch
-models. The chooser browses the server's filesystem. Relative paths are resolved from the
-server's working directory. Expand **Model YAML at session start** to
-inspect the loaded source. To change the initial model, run `pnpm dev:ui path/to/model.yaml`.
+Run `pnpm dev:ui` and open `http://127.0.0.1:3000/`. Enter a model file path or use **Choose
+file**, then click **New session**. Alternatively, choose a stored session JSON file and click
+**Load session**. The clone icon beside **Refresh state** derives a new editable session from
+the active session; it loads fresh table data and leaves the original unchanged. A loaded or
+cloned session remains in its selected store directory. The choosers browse the server's
+filesystem; relative paths are resolved from the server's working directory. Expand **Model YAML
+at session start** to inspect the loaded source.
 Set `CONFX_DEV_PORT` to change the port and `CONFX_STORE` to change the session store
 (default: `.confx/`).
 
 The standalone [`dev-ui/`](dev-ui/) is a localhost-only testing tool, not a production HTTP
-API. It uses model IDs instead of localized labels and starts a new session when the page loads.
+API. It uses model IDs instead of localized labels.
 Parameters are grouped by model section; unavailable parameters are muted but can still be reset.
 Finish is enabled only when the session can be finished. The light/dark switch persists per browser.
 Its server serializes its own requests; other processes accessing the same store do not share

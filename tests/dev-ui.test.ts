@@ -49,6 +49,9 @@ type Reply = {
   result: { status: string; total: number | null };
   notices: unknown[];
   model?: { path: string; text: string };
+  storeDir: string;
+  sessionPath: string;
+  derivation?: { droppedInputs: unknown[]; baselineUnavailable: unknown };
 };
 
 async function api(body: object): Promise<Reply> {
@@ -146,6 +149,72 @@ describe("development UI server", () => {
     const invalid = await browse(join(root, "missing"));
     expect(invalid.status).toBe(400);
     expect(await invalid.json()).toMatchObject({ error: expect.stringContaining("Cannot read directory") });
+  });
+
+  test("browses session JSON files and validates selected files", async () => {
+    const started = await api({ action: "start" });
+    const config = await api({ action: "config" });
+    expect(config.storeDir).toBe(store);
+    await writeFile(join(store, "not-a-session.json"), "{}");
+    const broken = JSON.parse(await readFile(started.sessionPath, "utf8")) as Record<string, unknown>;
+    broken.status = "finished";
+    broken.snapshot = {};
+    await writeFile(started.sessionPath, JSON.stringify(broken));
+    const request = (body: object) => fetch(`${origin}/api`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin },
+      body: JSON.stringify(body),
+    });
+    const browse = await request({ action: "browse", kind: "session" });
+    expect(await browse.json()).toMatchObject({
+      directory: store,
+      entries: expect.arrayContaining([expect.objectContaining({ name: `${started.state.sessionId}.json`, type: "file" })]),
+    });
+    const validSession = await api({ action: "start" });
+    const valid = await request({ action: "session-file", sessionPath: validSession.sessionPath });
+    expect(valid.status).toBe(200);
+    expect(await valid.json()).toMatchObject({ sessionId: validSession.state.sessionId, storeDir: store });
+    for (const path of [started.sessionPath, join(store, "not-a-session.json"), join(store, "missing.json"), store]) {
+      const invalid = await request({ action: "session-file", sessionPath: path });
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toHaveProperty("error");
+    }
+  });
+
+  test("loads and clones a stored session in its own directory", async () => {
+    const started = await api({ action: "start" });
+    const sessionId = started.state.sessionId;
+    await api({ action: "set", sessionId, id: "material", value: "oak" });
+    await api({ action: "set", sessionId, id: "width", value: 120 });
+    await api({ action: "finish", sessionId });
+
+    const otherStore = join(store, "other-store");
+    await mkdir(otherStore);
+    const path = join(otherStore, `${sessionId}.json`);
+    const source = await readFile(started.sessionPath, "utf8");
+    await writeFile(path, source);
+    const loaded = await api({ action: "load", sessionPath: path });
+    expect(loaded).toMatchObject({
+      storeDir: otherStore, sessionPath: path,
+      state: { sessionId, status: "finished", variables: { width: { value: 120 } } },
+      result: { status: "final", total: 216 },
+      model: { path: join(process.cwd(), "tests/golden/core/desk/model.yaml") },
+    });
+    const cloned = await api({ action: "clone", sessionId, storeDir: otherStore });
+    expect(cloned.state.sessionId).not.toBe(sessionId);
+    expect(cloned).toMatchObject({
+      storeDir: otherStore,
+      state: { status: "unfinished", variables: { width: { value: 120 }, material: { value: "oak" } } },
+      result: { status: "provisional", total: 216 },
+      derivation: { droppedInputs: [], baselineUnavailable: null },
+    });
+    expect(await readFile(path, "utf8")).toBe(source);
+    const changed = await api({ action: "set", sessionId: cloned.state.sessionId, storeDir: otherStore, id: "width", value: 140 });
+    expect(changed.result.total).toBe(252);
+    expect(JSON.parse(await readFile(cloned.sessionPath, "utf8"))).toMatchObject({ inputs: { width: 140 } });
+    const unfinished = await api({ action: "load", sessionPath: cloned.sessionPath });
+    const clonedAgain = await api({ action: "clone", sessionId: unfinished.state.sessionId, storeDir: otherStore });
+    expect(clonedAgain).toMatchObject({ state: { status: "unfinished", variables: { width: { value: 140 } } }, result: { total: 252 } });
   });
 
   test.skipIf(process.platform === "win32")("includes symlinked directories and reports broken links", async () => {

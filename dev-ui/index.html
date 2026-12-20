@@ -22,13 +22,20 @@
         </svg>
       </button>
     </header>
+    <p>Create a new session for a model or load a stored session</p>
     <div class="model-selection">
       <label for="model-path">Model file path</label>
       <input id="model-path" type="text" placeholder="Path to model.yaml" value="models/bentSheetMetal/bentSheetMetal.yaml">
-      <button id="new-session" type="button">New session</button>
       <button id="choose-model" type="button">Choose file</button>
-      <small>Click New session to load the path. Relative paths are resolved from the server's working directory.</small>
+      <button id="new-session" type="button">New session</button>
     </div>
+    <div class="model-selection">
+      <label for="session-path">Session file path</label>
+      <input id="session-path" type="text" placeholder="Path to session.json" value=".confx">
+      <button id="choose-session" type="button">Choose file</button>
+      <button id="load-session" type="button" disabled>Load session</button>
+    </div>
+    <p id="session-path-status" role="status" aria-live="polite"></p>
     <p id="message" role="status" aria-live="polite"></p>
     <div id="session" hidden>
       <div class="session-summary">
@@ -36,6 +43,12 @@
         <button id="refresh" type="button" aria-label="Refresh state" title="Refresh state">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"></path>
+          </svg>
+        </button>
+        <button id="clone" type="button" aria-label="Clone session" title="Clone session">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="8" y="8" width="12" height="12" rx="2"></rect>
+            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path>
           </svg>
         </button>
       </div>
@@ -65,7 +78,7 @@
       <button id="browse-cancel" type="button">Cancel</button>
     </div>
     <p id="browse-status" role="status" aria-live="polite"></p>
-    <div id="browse-list" aria-label="Directories and YAML files"></div>
+    <div id="browse-list" aria-label="Directories and model files"></div>
   </dialog>
 </body>
 </html>
