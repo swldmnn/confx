@@ -34,7 +34,7 @@ Verified desk result:
 | WP 4 constraints, taint and conflicts | Complete for M1 |
 | WP 6 items, result formatting and completion blockers | Complete for M1 |
 | WP 7 model validation | Complete for M1 models without tables |
-| WP 5 translations/localization | Translation parsing and validation implemented; output localization open |
+| WP 5 translations/localization | Complete |
 | WP 7a tables | Complete for loading, validation, choicesFrom, pinning and refresh |
 | WP 8 JSON-backed session foundation | Complete for M1 |
 | WP 9 session commands | Start, set, reset, state, next, lines, finish, derivation and state/result diffs complete |
@@ -107,6 +107,7 @@ Verified desk result:
 - CLI accepts option-like string values after the `--` terminator
 - CLI exposes general and command-specific help and a `pnpm run conf` shortcut
 - Unsupported locale options are rejected instead of silently returning untranslated data
+- Localized state, order lines and CLI output resolve requested locale, default locale and final ids
 - User-facing examples describe the available locale-free APIs and CLI commands
 - Model-file validation returns diagnostics for parsing, schema and semantic failures
 - Golden suites use the shared `<filename>.json`/`when.steps`/`thenExpect` format
@@ -118,7 +119,7 @@ Verified desk result:
 
 ## Open and deferred work
 
-- [ ] Implement localized output and locale fallback behavior. Translation file parsing and validation exist.
+- [x] Implement localized output and locale fallback behavior.
 - [ ] Complete the model reference documentation.
 - [ ] Broaden golden coverage as deferred behavior is implemented.
 
@@ -131,7 +132,7 @@ This work breakdown was moved from [CORE_SPEC.md](CORE_SPEC.md) to keep implemen
 2. **Expression engine — complete.** CEL integration, helpers, numeric checks, unknown/error handling and typed table row bindings are implemented and verified.
 3. **Dependency graph and variable evaluation — complete for M1.** Dependency analysis, selection, effective values, sections and next-open-parameter behavior are implemented.
 4. **Constraints, conflicts, taint and errors — complete for M1.** Constraint evaluation, conflict provenance, taint and relevant-error behavior are implemented.
-5. **Translations and localization — partial.** Translation parsing and validation are implemented; localized output and fallback behavior remain open.
+5. **Translations and localization — complete.** Parsing, validation, requested/default/id fallback, session reads and CLI output localization are implemented.
 6. **Items, results and completion — complete for M1.** Conditional items, checked pricing and completion blockers are implemented.
 7. **Model validation — complete for M1 models without tables.** Model parsing, schema and semantic diagnostics are implemented; table data validation is open.
 7a. **Tables — complete for loading and session refresh.** Model declarations, typed CEL maps, `choicesFrom`, strict data validation, session pinning, refresh notices/audits, snapshots and CLI data options are implemented.
@@ -141,7 +142,7 @@ This work breakdown was moved from [CORE_SPEC.md](CORE_SPEC.md) to keep implemen
 11. **Documentation — partial.** The README introduces the model and links to examples; a complete model reference, including the model-field matrices, remains open.
 12. **Later enhancements — deferred.** Decimal support, multi-rule combining, dynamic taint, content-addressed table data and session locking are outside the current milestone.
 
-M1 is reached for models without tables: the desk model can be validated, started, configured, priced and finished through the JSON CLI. Tables end-to-end, localization, session derivation and diffs remain beyond M1.
+M1 is reached for models without tables: the desk model can be validated, started, configured, priced, localized and finished through the JSON CLI. Tables end-to-end, session derivation and diffs remain beyond M1.
 
 ## Validation
 

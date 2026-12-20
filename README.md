@@ -116,12 +116,13 @@ Signatures follow [`specs/CORE_SPEC.md` §6](specs/CORE_SPEC.md).
 **Core (pure):**
 
 ```ts
-import { loadModel, validateModel, evaluate, buildResult } from "confx/core";
+import { loadModel, validateModel, evaluate, buildResult, localize } from "confx/core";
 
 const model = loadModel(yamlText, { en: enYaml, de: deYaml });
 const diagnostics = validateModel(model);
 const evaluation = evaluate(model, { material: "oak", width: 120 });
 const result = buildResult(model, evaluation, "provisional");
+const localized = localize(model, result, "de");
 ```
 
 **Sessions:** every command returns `{ data, notices }`.
@@ -169,7 +170,9 @@ Command output is JSON on stdout (`{data, notices}` or `{error}`); `--help` prin
 For string values that look like options, use `--` before the positional arguments, for example `confx set --session <id> -- label --force`.
 Use `next --include-optional` to include unset optional parameters.
 
-Session state and results are locale-free; locale options are not supported.
+Core state and results are locale-free. Use `--locale <locale>` to add localized names and
+descriptions to session state and order lines, for example:
+`confx state --session <id> --locale de` or `confx lines --session <id> --locale de`.
 
 ## Development
 
