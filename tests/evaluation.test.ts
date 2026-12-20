@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { buildResult, buildSectionTree, compileDependencyGraph, evaluate, generatedRuleId, loadModel, nextOpenParameter, validateModel } from "../src/core/index.js";
+import {
+  buildResult, buildSectionTree, compileDependencyGraph, diffResult, diffState, evaluate,
+  generatedRuleId, loadModel, nextOpenParameter, validateModel,
+} from "../src/core/index.js";
 
 const desk = `
 schemaVersion: 1
@@ -618,6 +621,29 @@ items:
     const result = evaluate(model, {});
     expect(result.state.completion.canFinish).toBe(true);
     expect(buildResult(model, result, "final").total).toBe(90071992547409.9);
+  });
+
+  test("diffs state and result entities structurally", () => {
+    const model = loadModel(desk + `
+pricing: {currency: EUR, pricePrecision: 2}
+items:
+  - {id: desk, article: '"desk"', price: 'double(width)'}
+`);
+    const beforeEvaluation = evaluate(model, {});
+    const afterEvaluation = evaluate(model, { material: "oak", width: 120 });
+    const beforeState = beforeEvaluation.state;
+    const afterState = afterEvaluation.state;
+
+    const stateDiff = diffState(beforeState, afterState);
+    expect(stateDiff.variables.map((change) => change.id)).toContain("width");
+    expect(stateDiff.sections).toBeNull();
+    expect(stateDiff.completion).not.toBeNull();
+
+    const beforeResult = buildResult(model, beforeEvaluation, "provisional");
+    const afterResult = buildResult(model, afterEvaluation, "final");
+    const resultDiff = diffResult(beforeResult, afterResult);
+    expect(resultDiff.items.map((change) => change.id)).toContain("desk");
+    expect(resultDiff.currency).toBeNull();
   });
 
   test("exports safe integer item data and reports invalid values at their exact keys", () => {

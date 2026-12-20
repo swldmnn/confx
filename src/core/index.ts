@@ -16,5 +16,8 @@ export {
   roundHalfAwayFromZero, tableContext, tableRowClass, tableRowTypeName, toCelValue,
 } from "./expression.js";
 export type { ExpressionOutcome } from "./expression.js";
-export { buildResult, buildSectionTree, compileDependencyGraph, evaluate, expressionReferences, generatedRuleId, nextOpenParameter } from "./evaluation.js";
+export {
+  buildResult, buildSectionTree, compileDependencyGraph, evaluate, expressionReferences, generatedRuleId,
+  nextOpenParameter, diffState, diffResult,
+} from "./evaluation.js";
 export type { DependencyGraph, Evaluation } from "./evaluation.js";

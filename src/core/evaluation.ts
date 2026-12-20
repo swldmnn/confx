@@ -1,4 +1,6 @@
-import type { Blocker, Conflict, EvalError, SectionState, TargetState, VariableState, Warning } from "./contracts/index.js";
+import type {
+  Blocker, Conflict, EvalError, ResultDiff, SectionState, State, StateDiff, TargetState, VariableState, Warning,
+} from "./contracts/index.js";
 import type { Result, ResultPosition, ResultStatus } from "./contracts/state.js";
 import { createExpressionEnvironment, roundHalfAwayFromZero, tableRowClass, type ExpressionOutcome } from "./expression.js";
 import type { Model, Rule, Variable } from "./model.js";
@@ -1231,5 +1233,101 @@ export function buildResult(model: Model, evaluation: Evaluation, status: Result
     total,
     conflicts: evaluation.state.conflicts,
     errors: evaluation.state.errors,
+  };
+}
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function canonicalJson(value: unknown): string {
+  if (value === null) return "null";
+  if (typeof value === "string") return JSON.stringify(value);
+  if (typeof value === "boolean" || typeof value === "number") return JSON.stringify(value);
+  if (typeof value === "bigint") return JSON.stringify(value.toString());
+  if (Array.isArray(value)) return `[${value.map((entry) => canonicalJson(entry)).join(",")}]`;
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record).sort(compareText);
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
+  }
+  return "null";
+}
+
+function structurallyEqual(a: unknown, b: unknown): boolean {
+  return canonicalJson(a) === canonicalJson(b);
+}
+
+function listDelta<T>(before: T[], after: T[]): { added: T[]; removed: T[] } {
+  const remainingBefore = [...before];
+  const remainingAfter = [...after];
+  const removed: T[] = [];
+  const added: T[] = [];
+
+  for (let beforeIndex = 0; beforeIndex < remainingBefore.length; beforeIndex += 1) {
+    const beforeValue = remainingBefore[beforeIndex]!;
+    const afterIndex = remainingAfter.findIndex((afterValue) => structurallyEqual(beforeValue, afterValue));
+    if (afterIndex >= 0) {
+      remainingAfter.splice(afterIndex, 1);
+    } else {
+      removed.push(beforeValue);
+    }
+  }
+  for (let afterIndex = 0; afterIndex < remainingAfter.length; afterIndex += 1) {
+    added.push(remainingAfter[afterIndex]!);
+  }
+  return { added, removed };
+}
+
+function entityChanges<T>(
+  before: Record<string, T>,
+  after: Record<string, T>,
+): { id: string; before: T | null; after: T | null }[] {
+  const ids = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort(compareText);
+  const changes: { id: string; before: T | null; after: T | null }[] = [];
+  for (const id of ids) {
+    const beforeEntity = Object.hasOwn(before, id) ? before[id]! : null;
+    const afterEntity = Object.hasOwn(after, id) ? after[id]! : null;
+    if (beforeEntity === null && afterEntity === null) continue;
+    if (beforeEntity !== null && afterEntity !== null && structurallyEqual(beforeEntity, afterEntity)) continue;
+    changes.push({ id, before: beforeEntity, after: afterEntity });
+  }
+  return changes;
+}
+
+export function diffState(before: State, after: State): StateDiff {
+  const sections = structurallyEqual(before.sections, after.sections)
+    ? null
+    : { before: before.sections, after: after.sections };
+  const completion = structurallyEqual(before.completion, after.completion)
+    ? null
+    : { before: before.completion, after: after.completion };
+  return {
+    variables: entityChanges(before.variables, after.variables),
+    targets: entityChanges(before.targets, after.targets),
+    sections,
+    conflicts: listDelta(before.conflicts, after.conflicts),
+    errors: listDelta(before.errors, after.errors),
+    warnings: listDelta(before.warnings, after.warnings),
+    completion,
+  };
+}
+
+export function diffResult(before: Result, after: Result): ResultDiff {
+  const beforeItems = Object.fromEntries(before.items.map((item) => [item.id, item]));
+  const afterItems = Object.fromEntries(after.items.map((item) => [item.id, item]));
+  const beforeOrder = before.items.map((item) => item.id);
+  const afterOrder = after.items.map((item) => item.id);
+  return {
+    items: entityChanges(beforeItems, afterItems),
+    itemOrder: structurallyEqual(beforeOrder, afterOrder) ? null : { before: beforeOrder, after: afterOrder },
+    currency: structurallyEqual(before.currency, after.currency)
+      ? null
+      : { before: before.currency, after: after.currency },
+    total: structurallyEqual(before.total, after.total)
+      ? null
+      : { before: before.total, after: after.total },
+    conflicts: listDelta(before.conflicts, after.conflicts),
+    errors: listDelta(before.errors, after.errors),
   };
 }
