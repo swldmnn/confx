@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import {
+  deriveSession,
   finishSession,
   getNextOpenParameter,
   getOrderLines,
@@ -453,6 +454,63 @@ variables:
     expect(unchanged.sourceChanges).toHaveLength(1);
     await finishSession(id, { storeDir });
     await expect(getState(id, { storeDir, modelPath: changedPath })).rejects.toMatchObject({ code: "invalid_argument" });
+  });
+
+  test("derives a finished session and applies explicit replacement inputs", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-derive-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int, default: 10}
+  - {id: output, kind: output, type: int}
+rules:
+  - {target: output, expr: 'width'}
+`);
+    const sourceId = (await startSession(modelPath, { storeDir })).data.sessionId;
+    await finishSession(sourceId, { storeDir });
+    const derived = await deriveSession(sourceId, {
+      storeDir,
+      modelPath,
+      initialValues: { width: 25 },
+    });
+    expect(derived.data.state.variables.width?.value).toBe(25);
+    expect(derived.data.droppedInputs).toEqual([]);
+    expect(derived.data.diff).not.toBeNull();
+    expect(derived.data.diff?.state.variables).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "width", before: expect.objectContaining({ value: 10 }), after: expect.objectContaining({ value: 25 }) }),
+    ]));
+  });
+
+  test("derives unfinished incompatible inputs with a baseline diagnostic", async () => {
+    const storeDir = await mkdtemp(join(tmpdir(), "confx-derive-incompatible-"));
+    temporaryDirs.push(storeDir);
+    const modelPath = join(storeDir, "model.yaml");
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "1"
+variables:
+  - {id: width, kind: parameter, type: int}
+`);
+    const sourceId = (await startSession(modelPath, { storeDir })).data.sessionId;
+    await setParameter(sourceId, "width", 12, { storeDir });
+    await writeFile(modelPath, `
+schemaVersion: 1
+modelVersion: "2"
+variables:
+  - {id: height, kind: parameter, type: int}
+`);
+    const derived = await deriveSession(sourceId, { storeDir, modelPath });
+    expect(derived.data.diff).toBeNull();
+    expect(derived.data.baselineUnavailable).toEqual({
+      kind: "incompatible_inputs",
+      inputs: [{ variable: "width", reason: "unknown_variable" }],
+    });
+    expect(derived.data.droppedInputs).toEqual([
+      { variable: "width", value: 12, source: "input", reason: "unknown_variable" },
+    ]);
   });
 
   test("rejects semantically invalid models before creating a session", async () => {

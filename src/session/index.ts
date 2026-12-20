@@ -36,6 +36,11 @@ import {
   type WrongValueReason,
   type DataIdentity,
   type DataChange,
+  type DroppedInput,
+  type BaselineUnavailable,
+  type DeriveData,
+  diffState,
+  diffResult,
   hashTableData,
   validateTableData,
 } from "../core/index.js";
@@ -121,6 +126,14 @@ export interface StoreOptions {
 
 export interface StartOptions extends StoreOptions {
   initialValues?: Record<string, Value>;
+}
+
+export interface DeriveOptions extends StoreOptions {
+  modelPath?: string;
+  useEmbeddedModel?: boolean;
+  carryDefaults?: boolean;
+  initialValues?: Record<string, Value>;
+  keepData?: boolean;
 }
 
 export interface ReadOptions extends StoreOptions {
@@ -880,4 +893,294 @@ export async function finishSession(
   delete session.snapshotResult;
   await saveSession(session, options);
   return { data: { finished: true, state: finishedState, result }, notices: observation.notices };
+}
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function incompatibilityReason(
+  variable: Variable | undefined,
+  definition: InputDefinition | undefined,
+  value: unknown,
+  model: Model,
+): InputIncompatibility["reason"] | undefined {
+  if (!variable) return "unknown_variable";
+  if (!definition || variable.kind !== definition.kind) return "kind_changed";
+  if (variable.kind === "internal") {
+    if (model.rules?.some((rule) => rule.target === variable.id)) return "kind_changed";
+  }
+  if (variable.type !== definition.type || (variable.multiple ?? false) !== definition.multiple) return "type_changed";
+  if (variable.kind === "internal" && variable.type === "choice") {
+    const selected = Array.isArray(value) ? value : [value];
+    if (selected.some((choice) => !variable.choices?.some((entry) => entry.id === choice))) return "invalid_choice";
+  }
+  return undefined;
+}
+
+function incompatibilityPrecedence(reason: InputIncompatibility["reason"]): number {
+  return { unknown_variable: 0, kind_changed: 1, type_changed: 2, invalid_choice: 3 }[reason];
+}
+
+function sortIncompatibilities(entries: InputIncompatibility[]): InputIncompatibility[] {
+  return entries.sort((a, b) =>
+    compareText(a.variable, b.variable)
+    || incompatibilityPrecedence(a.reason) - incompatibilityPrecedence(b.reason));
+}
+
+export async function deriveSession(
+  sessionId: string,
+  options: DeriveOptions = {},
+): Promise<SessionResponse<DeriveData>> {
+  if (options.modelPath !== undefined && options.useEmbeddedModel) {
+    throw new ConfxError("invalid_argument", "Model path and embedded model are mutually exclusive", {
+      argument: "modelPath/useEmbeddedModel", reason: "mutually_exclusive",
+    });
+  }
+  if (options.keepData && options.dataFiles && Object.keys(options.dataFiles).length > 0) {
+    throw new ConfxError("invalid_argument", "keepData and dataFiles are mutually exclusive", {
+      argument: "keepData/dataFiles", reason: "mutually_exclusive",
+    });
+  }
+  const source = await readSession(sessionId, options);
+  if (options.useEmbeddedModel && source.status !== "finished") {
+    throw new ConfxError("no_snapshot", "Cannot use an embedded model for an unfinished session", {
+      sessionId, operation: "embedded",
+    });
+  }
+  if (options.carryDefaults && source.status !== "finished") {
+    throw new ConfxError("no_snapshot", "Cannot carry defaults without a finished snapshot", {
+      sessionId, operation: "carry_defaults",
+    });
+  }
+
+  let beforeState: State | null = null;
+  let beforeResult: Result | null = null;
+  let baselineUnavailable: BaselineUnavailable | null = null;
+  let sourceLogicHash: string;
+  let sourceEngineVersion: string;
+  const notices: SessionNotice[] = [];
+
+  if (source.status === "finished") {
+    const snapshot = source.snapshot;
+    const snapshotState = snapshot?.state ?? source.snapshotState;
+    const snapshotResult = snapshot?.result ?? source.snapshotResult;
+    if (!snapshotState || !snapshotResult) {
+      throw new ConfxError("storage_error", "Finished session has no complete snapshot", { sessionId, operation: "load" });
+    }
+    beforeState = snapshotState;
+    beforeResult = snapshotResult;
+    sourceLogicHash = snapshot?.logicHash ?? source.logicHash;
+    sourceEngineVersion = snapshot?.engineVersion ?? source.engineVersion;
+  } else {
+    const loadedSource = await loadSource(source.modelSource, options.modelSource);
+    const sourceHashes = hashModel(loadedSource.modelText, loadedSource.translations);
+    sourceLogicHash = source.logicHash;
+    sourceEngineVersion = source.engineVersion;
+    const incompatible: InputIncompatibility[] = [];
+    for (const [id, value] of Object.entries(source.inputs)) {
+      const reason = incompatibilityReason(
+        loadedSource.model.variables.find((variable) => variable.id === id),
+        source.inputDefinitions[id],
+        value,
+        loadedSource.model,
+      );
+      if (reason) incompatible.push({ variable: id, reason });
+    }
+    sortIncompatibilities(incompatible);
+    const textsChanged = source.textHash !== sourceHashes.textHash;
+    if (textsChanged) {
+      notices.push({ kind: "texts_changed", fromHash: source.textHash, toHash: sourceHashes.textHash });
+    }
+    if (source.engineVersion !== engineVersion && source.engineVersion.split(".")[0] === engineVersion.split(".")[0]) {
+      notices.push({ kind: "engine_version_changed", fromVersion: source.engineVersion, toVersion: engineVersion });
+    }
+
+    const majorChanged = source.engineVersion.split(".")[0] !== engineVersion.split(".")[0];
+    if (majorChanged && !options.force) {
+      throw new ConfxError("engine_changed", "Engine major version changed; force is required", {
+        stored: { logicHash: source.logicHash, modelVersion: source.modelVersion, engineVersion: source.engineVersion },
+        current: { logicHash: sourceHashes.logicHash, modelVersion: loadedSource.model.modelVersion, engineVersion },
+      });
+    }
+    if (source.logicHash !== sourceHashes.logicHash && incompatible.length === 0 && !options.force) {
+      throw new ConfxError("model_changed", "Source model changed; force is required", {
+        stored: { logicHash: source.logicHash, modelVersion: source.modelVersion, engineVersion: source.engineVersion },
+        current: { logicHash: sourceHashes.logicHash, modelVersion: loadedSource.model.modelVersion, engineVersion },
+      });
+    }
+    if (incompatible.length > 0) {
+      baselineUnavailable = { kind: "incompatible_inputs", inputs: incompatible };
+    } else {
+      beforeState = evaluate(loadedSource.model, source.inputs, source.data ?? {}).state;
+      const baselineEvaluation = evaluate(loadedSource.model, source.inputs, source.data ?? {});
+      beforeResult = buildResult(loadedSource.model, baselineEvaluation, "provisional");
+    }
+  }
+
+  let targetSource: ModelReference;
+  if (options.modelPath !== undefined) {
+    targetSource = { kind: "path", path: resolve(options.modelPath) };
+  } else if (options.useEmbeddedModel) {
+    const snapshot = source.snapshot;
+    if (!snapshot) {
+      throw new ConfxError("no_snapshot", "Cannot use an embedded model without a snapshot", {
+        sessionId, operation: "embedded",
+      });
+    }
+    targetSource = snapshot.model;
+  } else {
+    targetSource = source.modelSource;
+  }
+  const targetLoaded = await loadSource(targetSource, options.modelSource);
+  const targetHashes = hashModel(targetLoaded.modelText, targetLoaded.translations);
+  const newSessionId = options.idGenerator?.() ?? randomUUID();
+
+  let loadedData: { data: Record<string, unknown[]>; dataVersion: string | null };
+  if (options.keepData) {
+    const sourceData = source.snapshot?.data ?? source.data ?? {};
+    const issues = validateTableData(targetLoaded.model, sourceData);
+    if (issues.length) throw new ConfxError("data_invalid", "Invalid table data", { issues });
+    loadedData = {
+      data: structuredClone(sourceData),
+      dataVersion: (source.snapshot?.dataIdentity ?? source.dataIdentity)?.dataVersion ?? null,
+    };
+  } else {
+    loadedData = await loadTableData(targetLoaded.model, targetSource, newSessionId, "derive", options);
+  }
+  const targetDataIdentity: DataIdentity | null = (targetLoaded.model.tables?.length ?? 0) > 0
+    ? {
+        dataHash: hashTableData(targetLoaded.model, loadedData.data),
+        dataVersion: loadedData.dataVersion,
+        loadedAt: timestamp(options),
+      }
+    : null;
+
+  const sourceDefinitions = source.status === "finished"
+    ? (source.snapshot?.inputDefinitions ?? source.inputDefinitions)
+    : source.inputDefinitions;
+  const sourceSnapshotState = source.status === "finished"
+    ? (source.snapshot?.state ?? source.snapshotState)
+    : null;
+  const inputs: Record<string, unknown> = {};
+  const inputDefinitions: Record<string, InputDefinition> = {};
+  const droppedInputs: DroppedInput[] = [];
+  const explicit = options.initialValues ?? {};
+
+  for (const [id, value] of Object.entries(explicit)) {
+    const variable = targetLoaded.model.variables.find((candidate) => candidate.id === id);
+    if (!variable) throw new ConfxError("unknown_variable", `Unknown variable: ${id}`, { variable: id });
+    validateInput(variable, value);
+    if (variable.kind !== "parameter" && variable.kind !== "internal") {
+      throw new ConfxError("invalid_argument", "Calculated values cannot be initial inputs", { argument: id, reason: "not_input" });
+    }
+    if (variable.kind === "internal") {
+      if (targetLoaded.model.rules?.some((rule) => rule.target === id)) {
+        throw new ConfxError("invalid_argument", "Calculated internals cannot be initial inputs", { argument: id, reason: "calculated_internal" });
+      }
+      if (variable.type === "choice") {
+        const selected = Array.isArray(value) ? value : [value];
+        if (selected.length === 0 || selected.some((choice) => !variable.choices?.some((entry) => entry.id === choice))) {
+          throw new ConfxError("wrong_value", "Invalid constant internal choice", {
+            variable: id, value, receivedType: Array.isArray(value) ? "array" : typeof value,
+            reason: selected.length === 0 ? "empty_choice_list" : "invalid_choice",
+          });
+        }
+      }
+    }
+    if (!(variable.kind === "parameter" && variable.type === "choice" && variable.multiple && Array.isArray(value) && value.length === 0)) {
+      inputs[id] = value;
+      inputDefinitions[id] = inputDefinition(variable);
+    }
+  }
+
+  for (const [id, value] of Object.entries(source.status === "finished"
+    ? (source.snapshot?.inputs ?? source.inputs)
+    : source.inputs)) {
+    if (Object.hasOwn(explicit, id)) continue;
+    const variable = targetLoaded.model.variables.find((candidate) => candidate.id === id);
+    const reason = incompatibilityReason(variable, sourceDefinitions[id], value, targetLoaded.model);
+    if (reason) {
+      droppedInputs.push({ variable: id, value: value as Value, source: "input", reason });
+      continue;
+    }
+    if (variable) {
+      inputs[id] = value;
+      inputDefinitions[id] = inputDefinition(variable);
+    }
+  }
+
+  if (options.carryDefaults) {
+    for (const [id, variableState] of Object.entries(sourceSnapshotState?.variables ?? {})) {
+      if (!Object.hasOwn(explicit, id)
+        && !Object.hasOwn(source.status === "finished" ? (source.snapshot?.inputs ?? source.inputs) : source.inputs, id)
+        && variableState.kind === "parameter"
+        && variableState.source === "default"
+        && variableState.value !== null) {
+        const variable = targetLoaded.model.variables.find((candidate) => candidate.id === id);
+        const reason = incompatibilityReason(variable, sourceDefinitions[id], variableState.value, targetLoaded.model);
+        if (reason) {
+          droppedInputs.push({ variable: id, value: variableState.value, source: "carried_default", reason });
+          continue;
+        }
+        if (variable) {
+          inputs[id] = variableState.value;
+          inputDefinitions[id] = inputDefinition(variable);
+        }
+      }
+    }
+  }
+
+  droppedInputs.sort((a, b) =>
+    compareText(a.variable, b.variable)
+    || incompatibilityPrecedence(a.reason) - incompatibilityPrecedence(b.reason));
+
+  const createdAt = timestamp(options);
+  const newSession: StoredSession = {
+    sessionId: newSessionId,
+    modelPath: targetSource.kind === "path" ? targetSource.path : "",
+    modelSource: targetSource,
+    modelText: targetLoaded.modelText,
+    translations: targetLoaded.translations,
+    model: targetLoaded.model,
+    inputs,
+    inputDefinitions,
+    ...targetHashes,
+    modelVersion: targetLoaded.model.modelVersion,
+    engineVersion,
+    acceptedChanges: [],
+    sourceChanges: [],
+    derivedFrom: { sessionId, mode: options.modelPath ? "path" : options.useEmbeddedModel ? "embedded" : "current", sourceLogicHash },
+    schemaVersion: targetLoaded.model.schemaVersion,
+    createdAt,
+    updatedAt: createdAt,
+    status: "unfinished",
+    data: loadedData.data,
+    dataIdentity: targetDataIdentity,
+    dataChanges: [],
+  };
+  const targetEvaluation = evaluate(targetLoaded.model, inputs, loadedData.data);
+  const state = sessionState(newSession, targetEvaluation.state, "unfinished");
+  const result = buildResult(targetLoaded.model, targetEvaluation, "provisional");
+  await saveSession(newSession, options);
+
+  let diff = null;
+  if (!baselineUnavailable && beforeState && beforeResult) {
+    diff = { state: diffState(beforeState, state), result: diffResult(beforeResult, result) };
+  }
+  const flags = {
+    modelChanged: sourceLogicHash !== targetHashes.logicHash,
+    engineChanged: sourceEngineVersion.split(".")[0] !== engineVersion.split(".")[0],
+  };
+  return {
+    data: {
+      sessionId: newSessionId,
+      state,
+      droppedInputs,
+      diff,
+      baselineUnavailable,
+      flags,
+    },
+    notices,
+  };
 }
