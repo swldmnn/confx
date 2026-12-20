@@ -125,7 +125,7 @@ Verified desk result:
 
 ## Work breakdown
 
-This work breakdown was moved from [CORE_SPEC.md](CORE_SPEC.md) to keep implementation planning separate from normative requirements. Statuses below describe the current code, not the original proposed sequence.
+This work breakdown was moved from [core_spec.md](core_spec.md) to keep implementation planning separate from normative requirements. Statuses below describe the current code, not the original proposed sequence.
 
 0. **Project setup, contracts and golden harness — complete.** Shared suite format, operation registry support, generic model resolution, golden-file and inline partial expectations, and external model-suite CLI execution are implemented.
 1. **Model schema, loader and hashing — complete for M1.** Core model schemas, restricted YAML parsing, supplied translation contents and canonical hashes are implemented. Table-data file loading remains open.

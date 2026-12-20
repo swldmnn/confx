@@ -5,7 +5,7 @@ Library: `@marcbachmann/cel-js` **8.0.0**, pinned exactly, with a local patch
 Executable evidence: `tests/cel/cel-library.test.ts`. Any library upgrade must keep that suite green
 and re-evaluate the patch.
 
-Verdict: **both gates pass.** Signed 64-bit behavior conforms to CORE_SPEC.md 3.4 after the patch and
+Verdict: **both gates pass.** Signed 64-bit behavior conforms to core_spec.md 3.4 after the patch and
 one validator check. Typed table rows work as specified in 3.12, so 3.12 needs no revision.
 
 ## 1. Signed 64-bit int
