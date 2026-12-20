@@ -39,7 +39,7 @@ Verified desk result:
 | WP 8 JSON-backed session foundation | Complete for M1 |
 | WP 9 session commands | Start, set, reset, state, next, lines, finish, derivation and state/result diffs complete |
 | WP 10 thin JSON CLI | M1 commands and derive complete |
-| WP 11 model reference documentation | Partial: README overview exists; full field reference open |
+| WP 11 model reference documentation | Complete |
 
 ### Working code
 
@@ -120,7 +120,7 @@ Verified desk result:
 ## Open and deferred work
 
 - [x] Implement localized output and locale fallback behavior.
-- [ ] Complete the model reference documentation.
+- [x] Complete the model reference documentation.
 - [ ] Broaden golden coverage as deferred behavior is implemented.
 
 ## Work breakdown
