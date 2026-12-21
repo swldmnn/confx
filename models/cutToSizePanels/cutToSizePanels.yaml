@@ -15,7 +15,7 @@ tables:
       - {id: maxWidth, type: int}
       - {id: edgeBandingApplicable, type: bool}
       - {id: edgeBandId, type: string}
-    source: data/products.yaml
+    source: data/panels.yaml
   - id: edgeBands
     key: articleId
     columns:
