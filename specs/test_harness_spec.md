@@ -11,6 +11,16 @@ engine code. The harness therefore supports tests maintained with the code and
 tests maintained with models, without treating them as different kinds of test
 or requiring separate execution logic.
 
+In the target [architecture](architecture.md), the harness tests the core and
+session contracts independently of HTTP and UI deployment. Model authors can
+run model-maintained suites against local or external model directories without
+a running backend. A future authoring API or development UI may expose a test
+workflow, but its API, authorization and execution model are not yet specified.
+
+REST integration tests and browser end-to-end tests complement this harness;
+they do not replace its deterministic model and session tests or change its
+suite format.
+
 ## 2. Shared Test Format
 
 Every test is a named case containing a sequence of operations and an
@@ -204,8 +214,11 @@ The initial core operation set should cover the existing golden-test use cases:
 - `nextOpenParameter`
 
 Session-related operations may be added to the same registry. Any required
-clock, identifier generator, store, or model source must be injected through
-the test execution context so cases remain isolated and deterministic.
+clock, identifier generator, store, model source or data source must be
+injected through the test execution context so cases remain isolated and
+deterministic. A session case must exercise the actual session contracts,
+including pinned data, explicit refresh, model changes and finished snapshots
+where relevant; it must not require a shared server or production store.
 
 Operation names are not namespaced. Names must be unique in the shared
 registry; registration of a duplicate name must fail clearly.
@@ -242,6 +255,23 @@ Test selection and golden updates must be available without changing test
 files. A run with any failing case must return a non-zero status and identify
 the suite and case in its output.
 
+## 7.1 Application integration coverage
+
+Separate backend integration tests should cover REST-to-session mapping,
+including notices, validation diagnostics, conflicts, finish blockers,
+derivation, pinned data and refresh without redefining core semantics. They
+should exercise model discovery and authorized local authoring separately from
+ordinary end-user access, including rejected arbitrary paths, out-of-root and
+symlink escapes, and unauthorized requests.
+
+Test concurrent operations against the guarantees of each chosen store and
+deployment; the existing file store provides no lost-update protection. If a
+stronger concurrency contract is introduced, test it across the relevant
+processes or backend instances. Browser tests should exercise both UIs against
+the shared REST API, while preserving the distinct local-authoring workflow.
+These are application tests, not new golden-suite operations or claims that
+the proposed API or frontend already exists.
+
 ## 8. Validation and Diagnostics
 
 The harness must validate suite files before or during execution and report
@@ -265,5 +295,7 @@ missing golden files.
 - Tests do not support implicit variable sharing or referencing earlier step
   results.
 - Test files do not register custom executable operations.
+- Authentication, HTTP behavior, browser rendering and deployment are tested
+  separately from the model golden-suite format.
 - Rich matcher syntax beyond recursive partial-object matching is out of scope
   for the initial specification.

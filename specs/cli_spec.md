@@ -1,21 +1,26 @@
 # confX: CLI Specification
 
-This document covers the **CLI layer** of confX. For core concepts, model specification, and evaluation semantics, see [core_spec.md](core_spec.md). For session layer API details, see [session_spec.md](session_spec.md).
+This document covers the **CLI component** of confX. For system context, see [architecture.md](architecture.md); for evaluation semantics, see [core_spec.md](core_spec.md); for session API details, see [session_spec.md](session_spec.md).
 
 ## Architecture
 
-The **CLI** is the third of three layers in confX:
+The CLI is a local exposure component. It handles arguments, local paths, JSON
+output and exit codes and invokes the session layer directly; it does not call
+the REST API or require a running server. The proposed REST API is a separate
+exposure component that will reuse the session layer for both web UIs.
 
-1. **Core (pure, no I/O):** Pure functions like `loadModel`, `validateModel`, `evaluate`, `buildResult`, etc. See core_spec.md for details.
-2. **Session layer:** Library functions for session management. See session_spec.md for details.
-3. **CLI:** Argument parsing, JSON on stdout (except help text), exit codes. A thin wrapper over the session layer with no logic beyond parsing and output formatting.
+The CLI's local file paths are not a precedent for accepting paths from HTTP
+clients. If CLI and backend operate on the same session store, their operations
+need coordination: the current store does not prevent concurrent lost updates.
 
 ## Commands
 
-The CLI mirrors the session API 1:1, providing these commands:
+The CLI exposes these session operations:
 - `start`, `set`, `reset`, `state`, `lines`, `next`, `finish`, `derive`, `validate`
 
-Each command maps directly to a session layer function with the same name, converted to snake_case in CLI form.
+These map respectively to `startSession`, `setParameter`, `resetParameter`,
+`getState`, `getOrderLines`, `getNextOpenParameter`, `finishSession`,
+`deriveSession` and `validateModelFile`.
 
 ## Global Options
 
@@ -49,7 +54,7 @@ Each command maps directly to a session layer function with the same name, conve
 **Behavior:**
 - Normally it accepts the model or engine change once and records it in the session (`acceptedChanges`), so later commands need no force
 - For derive, target-model differences never need force, but unfinished-source baseline evaluation may need it
-- When force applies: permits baseline evaluation only and never modifies the source
+- For derive, force permits unfinished-source baseline evaluation only and never modifies the source session
 - Any `incompatible_inputs` reason uses diff null plus `baselineUnavailable` instead, including constant-internal `invalid_choice`
 - Unrelated source/model checks remain in force
 
@@ -104,7 +109,7 @@ Command responses are JSON on stdout:
 
 **Special cases:**
 - Finish refusal: `{data: {finished: false, state, blockers}, notices}` with exit code 4
-- Model validation diagnostics: `{data: {valid: boolean, diagnostics: [...]}, notices}` with exit code 2
+- Model validation diagnostics: `{data: {valid: boolean, diagnostics: [...]}, notices}`; exit code 2 when validation has errors, otherwise 0
 
 ### Error Responses
 
@@ -150,7 +155,7 @@ Exceptions use the error envelope:
 ### Starting a Session
 
 ```bash
-confx start ./models/desk.yaml --initial-values '{"material":"oak","width":100}'
+confx start ./models/desk/desk.yaml --initial-values '{"material":"oak","width":100}'
 ```
 
 ### Setting and Resetting Parameters
@@ -183,7 +188,7 @@ confx derive --session my-session --embedded --carry-defaults
 ### Validating a Model
 
 ```bash
-confx validate ./models/desk.yaml --data products=./data/products.yaml
+confx validate ./models/desk/desk.yaml
 ```
 
 ## Special Behaviors

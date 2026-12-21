@@ -1,17 +1,19 @@
 # confX: Core Specification
 
 ## 1. Mission
-confX is a generic, embeddable evaluation engine for configurable products (CPQ).
+The confX core is a generic, embeddable evaluation engine for configurable products (CPQ).
 Product logic lives in a declarative YAML **model**. The engine holds no domain knowledge.
-Every time a parameter changes, the engine re-evaluates the whole model and returns a consistent session state.
+The session layer re-evaluates the whole model when a parameter changes and returns a consistent session state.
 
-**Non-goals (v1):** UI, quote/offer documents, tax handling, mixed currencies, user management, multi-user concurrency (no session locking; concurrent writers to one session can lose updates, see 5), a database, a network server (the API is a library plus CLI first; a REST wrapper can come later).
+**Core scope:** parsing, validation, evaluation, result projection and localization are pure operations; the core does not perform I/O, manage sessions, serve HTTP, authenticate clients or implement a UI or database. Quote/offer documents, tax handling and mixed currencies remain outside this core specification.
+
+The application architecture in [architecture.md](architecture.md) proposes a backend REST API and an independent frontend. The existing session layer and CLI remain available; the REST API and frontend are not yet implemented. The current session store has no session locking, so concurrent writers can lose updates; deploying a server does not remove this limitation.
 
 ## 2. Core Concepts
 | Concept | Meaning |
 |---|---|
-| Model | YAML file with variables and rules. Immutable at runtime. |
-| Session | One configuration run against one model. Persisted state = model reference plus user-provided inputs only. |
+| Model | Declarative YAML with variables and rules. One evaluation uses a fixed model; externally maintained model files may change between calls. |
+| Session | One configuration run against a model source. Persists inputs, pinned data, source and change metadata, and a snapshot when finished; see [session_spec.md](session_spec.md). |
 | Parameter | Value provided by the user (e.g. size). |
 | Internal | Helper value used by rules (e.g. `basePricePerMaterial`). It is either a **constant** (its `default`, which the caller may override once at session start) or **calculated** by a rule from other variables (e.g. depends on the selected material) and then changes dynamically with its inputs. The caller never sets an internal after session start, and calculated internals cannot be overridden at all. |
 | Output | Calculated value (e.g. price). It can never be set. |
@@ -20,7 +22,7 @@ Every time a parameter changes, the engine re-evaluates the whole model and retu
 | Result | Export format for external systems (e-shop): a list of items plus the total. Separate from the internal state, never an input to rules. |
 | Table | Reference data declared in the model (columns and types) whose rows come from outside the model, e.g. a product data service (see 3.12). Rows are read-only for rules, can feed the choices of a parameter, and are pinned per session. |
 
-**Key design principle:** session state is derived. Only the inputs (a set of parameter and internal values) and the pinned table data (3.12) are stored. The full state is recomputed by evaluating the model on every call. This keeps storage trivial and makes evaluation deterministic and testable: `evaluate` is a pure function of model, inputs and table data.
+**Key design principle:** unfinished session state is derived by evaluating the resolved model with stored inputs and pinned table data (3.12). The session layer also persists source and change metadata; finished reads use the stored snapshot. Evaluation is deterministic and testable: `evaluate` is a pure function of model, inputs and table data.
 
 ## 3. Model Specification (draft)
 
@@ -696,19 +698,19 @@ See [session_spec.md](session_spec.md) for complete session layer documentation 
 
 ## 6. Architecture and API
 
-### 6.1 Layers
+### 6.1 Component boundaries
 
-confX has three layers:
+The system context and target deployment are described in [architecture.md](architecture.md):
 
 1. **Core (pure, no I/O):** Pure functions like `loadModel(yamlText, translations)`, `validateModel(model)`, `evaluate(model, inputs, data)`, `buildResult`, `localize`, `diffState`, `diffResult`, `hashModel`, `validateData`, `hashData`, and question helpers (`buildSectionTree`, `nextOpenParameter`). The core never touches files, the clock, or generates random ids. Functions like `evaluate` and `buildResult` are pure functions of their inputs and locale-free, enabling golden tests and browser/WASM embedding.
 
-2. **Session layer:** Commands for session management (start, set, reset, state, lines, next, finish, derive, validate). It uses a `SessionStore` (load/save/delete), a `ModelSource` (path-backed or embedded), and a `DataSource` (loads table rows). It generates session ids and timestamps, audits source changes, and performs model/engine version checks.
+2. **Session layer:** Commands for session management (start, set, reset, state, lines, next, finish, derive, validate). It uses a `SessionStore` (load/save/delete), a `ModelSource` (path-backed or embedded), and a `DataSource` (loads table rows). It generates or receives session ids and timestamps, audits source changes, and performs model/engine version checks. It calls the core; the core never calls the session layer or storage.
 
-3. **CLI:** Argument parsing, JSON output, exit codes. A thin wrapper over the session layer. See [cli_spec.md](cli_spec.md) for complete CLI documentation.
+3. **Exposure:** The existing CLI calls the session layer directly. The proposed REST API will also use session operations and is the shared interface for the React frontend and development UI. HTTP, authentication, authorization, filesystem access controls and transport mapping belong outside the core. See [cli_spec.md](cli_spec.md) and the draft [rest_api_spec.md](rest_api_spec.md).
 
-**Core principle:** All non-determinism (ids, timestamps, random values) is generated in the session layer, never in the core. The boundary is enforced by a lint rule forbidding Node imports (`fs`, `path`, `crypto`, ...) in the core folder.
+**Core principle:** Non-determinism (ids, timestamps and random values) is supplied or generated outside the core. The boundary is enforced by a lint rule forbidding Node imports (`fs`, `path`, `crypto`, ...) in the core folder.
 
-**Packaging (v1):** One ESM-only npm package. TypeScript with NodeNext module/moduleResolution. Explicit exports and declarations for `confx/core` and `confx` (sessions + CLI bin). Node.js >=24. The core entry point remains free of Node imports for browser bundler compatibility.
+**Current packaging:** One ESM-only npm package, with TypeScript NodeNext module/moduleResolution, exports and declarations for `confx/core` and `confx` (session API), and a CLI bin. Node.js >=24 is required for the session layer and CLI. The target is a single backend package and an independently built frontend; any package relocation must preserve the existing public contracts. The core entry point remains free of Node imports for browser bundler compatibility.
 
 ## 7. Model Validation Checks
 - YAML parsing: exactly one YAML 1.2 document using the core schema. Reject duplicate mapping keys, non-string mapping keys, anchors, aliases, merge keys and custom tags. Reject non-finite numeric scalars and integer scalars outside the safe range. Preserve scalar types without schema-driven coercion: a quoted numeric string remains a string. Apply the same parsing policy to model and translation contents; hashing uses the resulting parsed model before schema-default injection (8).
@@ -733,13 +735,13 @@ confX has three layers:
 - **Language/runtime:** TypeScript, Node.js >=24 for sessions/CLI, ESM-only npm package with NodeNext module/resolution settings and explicit exports/declarations for confx/core and confx plus the CLI bin (6.1). Core stays Node-import-free for browser bundlers. YAML via `yaml`. Expression language: CEL via `@marcbachmann/cel-js` (decided, see 3.3). Hashing: SHA-256 via `@noble/hashes` (pure JS, synchronous, pinned), so hashModel stays in the pure core without Node crypto or async WebCrypto.
 - **Package manager:** pnpm, pinned via the `packageManager` field in `package.json` (Corepack). The lockfile `pnpm-lock.yaml` is committed; CI installs with `pnpm install --frozen-lockfile`. Dependencies are pinned to exact versions (`save-exact=true` in `.npmrc`). The published artifact is still a regular npm package. Local fixes to dependencies use `pnpm patch` (`patches/`), each documented and covered by tests; currently the CEL library (`cel-verification.md`).
 - **Schema validation:** Zod runtime schemas are the source of truth for both model and public output contracts, with TypeScript types inferred from them. Use one model schema per schemaVersion; the documented output shapes in 3.9 define what the output schemas must implement. Refinements cover cross-field rules. Validation runs in two stages: (1) structural checks in the schema, (2) semantic checks in plain code (unique ids, references, CEL type-check, cycles, rule order, section 7) that collect all errors instead of stopping at the first. A JSON Schema export for editor support is a possible later addition.
-- **Interfaces:** the core library has no I/O (see 6.1). The session layer sits on top, and the CLI is a thin wrapper. Delivery is the library plus the CLI, with no HTTP API.
+- **Interfaces:** the core library has no I/O (see 6.1). The session layer sits on top, and the CLI is a thin local wrapper. The proposed REST API is another exposure component over the session layer, not a core interface; its transport contracts remain under refinement.
 - **Testing:** suite format, model resolution, execution semantics, operations, expectations, and golden updates are specified in [test_harness_spec.md](test_harness_spec.md). Every decided rule and resolved review decision in section 9 (A1–T2) must have appropriate test coverage; these are requirements, not claims that tests already exist.
 - **Canonical hash encoding:** hash UTF-8 bytes of canonical JSON: recursively sort object keys by lexicographic UTF-16 code-unit order, preserve array order, serialize strings/numbers/booleans/null with JSON.stringify semantics, use no whitespace, and perform no Unicode normalization. The logicHash document is the parsed model document before schema-default injection with only top-level translations/defaultLocale and each `tables[].source` field removed; comments/formatting do not matter, while omitted versus explicitly written defaults differ. The textHash document is `{defaultLocale: <locale or null>, translations: [{locale, content}, ...]}`, with entries sorted by locale using the same code-unit order. Content strings preserve translation file contents exactly, including whitespace/newlines; paths are excluded. This JSON framing unambiguously distinguishes file/locale boundaries. Both outputs are lowercase hexadecimal SHA-256. Golden cases cover exact known hashes, text-only changes leaving logicHash unchanged, every non-text key change affecting logicHash, identical-content path changes leaving both hashes unchanged, table `source` path changes leaving logicHash unchanged, and declaration defaults versus omission.
 
 ## 9. Decisions and Open Questions
 Decided:
-- TypeScript, library plus CLI (no HTTP).
+- TypeScript core and session library with a local CLI; the application architecture also proposes a separate REST exposure and frontend.
 - Internals are either constant (overridable at start/derive only) or calculated by rules (not overridable). A calculated internal's default applies only when no rule matches or a guard makes selection undecidable, never for a selected expression's unknown/error or a guard error (see 3.2, 3.5).
 - Parameter `default` is a non-stored starting suggestion (see 3.5). `choices` is not a rule target. No `setInternal` in v1.
 - Expression language: CEL (`@marcbachmann/cel-js`), ternary syntax, `unknown` via missing-variable errors (see 3.3).
@@ -771,7 +773,7 @@ Review decisions applied:
 - **F3 (part 1):** choice ids and explicit rule ids use the identifier pattern; choice ids are unique per variable, explicit rule ids globally among rules. Generated ids use 1-based target positions and cannot collide with explicit ids. YAML parsing is single-document YAML 1.2 core with no duplicate/non-string keys, anchors/aliases/merges/custom tags, non-finite numbers or unsafe integer scalars; no type coercion. Regex formats use strict end-of-input matching. Variable state exposes multiple as a boolean (3.1, 3.9, 7).
 - **F3 (part 2):** session commands return data/notices envelopes, with structured start/derive/finish/validation payloads and full VariableState for next. Finish refusal is a normal response with exit 4. Typed ConfxError codes map to sanitized CLI error JSON. Models without items return an empty result with total 0 and currency null unless `pricing` declares a currency; declared items still require `pricing`. Transient notices are not replayed from snapshots (3.9–3.10, 5.1, 6).
 - **F3 (part 3):** blockers use exact response-local conflict/error indexes and originating-error deduplication. Audit/drop/baseline records, timestamps, entity-level diffs, validation diagnostics/codes and code-specific exception details are defined normatively. Diffs ignore session/localization/lifecycle metadata and expose changed entities plus diagnostic/order/total changes. Common command/read options are explicit; derive modelPath selects only the target (3.9–3.11, 6.2).
-- **F4:** test-harness behavior and suite organization are specified in [test_harness_spec.md](test_harness_spec.md). Core parses supplied translations while ModelSource loads files. Question traversal is locale-free and separate from localization. Completion is computed only after item outcomes and result arithmetic are resolved. Freeze Node.js >=24, ESM-only/NodeNext packaging and explicit core/session exports/declarations plus CLI bin (4, 6.1, 8–9).
+- **F4:** test-harness behavior and suite organization are specified in [test_harness_spec.md](test_harness_spec.md). Core parses supplied translations while ModelSource loads files. Question traversal is locale-free and separate from localization. Completion is computed only after item outcomes and result arithmetic are resolved. Current delivery uses Node.js >=24, ESM-only/NodeNext packaging and explicit core/session exports/declarations plus CLI bin; preserve public contracts through any backend package migration (4, 6.1, 8–9).
 - **X1:** the unavailable unfinished-baseline exception covers every incompatible_inputs reason, including constant-internal invalid_choice. Derivation still follows drop/override rules, returns diff null with a typed diagnostic, leaves the source unchanged, and preserves unrelated source/model checks (3.11, 5.3, 6).
 - **T1 (tables):** reference data is declared as typed tables in the model and supplied as rows from outside (file `source` or injected `DataSource`). Rows are validated strictly, pinned per session with `dataHash`/`dataVersion`, refreshed only explicitly (`refreshData`, audited in `dataChanges`), embedded in snapshots and loaded fresh on derive unless `keepData`. Expressions access tables as typed CEL maps; missing keys are `unknown`. `choicesFrom` builds a parameter's choices from rows with a row filter `when` as its availability; filtered rows stay listed as unavailable so stock changes surface as conflicts. Table keys have no identifier restriction; labels come from a data column, not translations. Tables are evaluation constants, not graph nodes, and not inputs (2, 3.0, 3.3, 3.12, 4.1, 5, 6).
 - **T2 (naming):** the top-level key for currency and price precision is `pricing` (previously `result`), because it holds only price settings and `result` was easily confused with the evaluated `Result` output. Future non-price settings for the export get their own keys (e.g. per-line settings on `items`, order header data under a separate key) instead of a generic container. The output type `Result`, `buildResult`, `getOrderLines` and the error target `result:total` keep their names (3.0, 3.8–3.9).
