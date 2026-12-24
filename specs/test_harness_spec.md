@@ -14,8 +14,8 @@ or requiring separate execution logic.
 In the target [architecture](architecture.md), the harness tests the core and
 session contracts independently of HTTP and UI deployment. Model authors can
 run model-maintained suites against local or external model directories without
-a running backend. A future authoring API or development UI may expose a test
-workflow, but its API, authorization and execution model are not yet specified.
+a running backend. Suite execution remains CLI-only in v1; neither web UI runs
+model-maintained suites.
 
 REST integration tests and browser end-to-end tests complement this harness;
 they do not replace its deterministic model and session tests or change its
@@ -264,11 +264,11 @@ should exercise model discovery and authorized local authoring separately from
 ordinary end-user access, including rejected arbitrary paths, out-of-root and
 symlink escapes, and unauthorized requests.
 
-Test concurrent operations against the guarantees of each chosen store and
-deployment; the existing file store provides no lost-update protection. If a
-stronger concurrency contract is introduced, test it across the relevant
-processes or backend instances. Browser tests should exercise both UIs against
-the shared REST API, while preserving the distinct local-authoring workflow.
+Test per-session serialization within the supported single backend process.
+Concurrent CLI/server and multi-instance operations are unsupported in v1.
+Use Playwright to exercise both UIs against the shared REST API, including
+guest ownership, author-only workflows, root/symlink rejection, refresh and
+expiry behavior.
 These are application tests, not new golden-suite operations or claims that
 the proposed API or frontend already exists.
 

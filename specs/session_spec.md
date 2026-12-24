@@ -15,6 +15,23 @@ The session layer orchestrates configuration operations between exposure compone
 
 The backend must use these existing interfaces or specify an explicit contract migration. Server-side adapters must not pass arbitrary HTTP-supplied paths or file URLs to the local path-based API; model resolution and restricted local-authoring access are specified at the application boundary.
 
+### Backend REST read and synchronization behavior
+
+REST `GET` operations are strictly read-only. The current session read
+operations can persist newly observed model/text metadata, so the session
+layer must provide a non-persisting read mode for backend calls. This mode
+returns the computed state/notices without saving observed metadata or
+extending session retention. Existing CLI/library behavior remains unchanged
+by default.
+
+The REST API uses an explicit `POST /api/sessions/{id}/sync` action for
+operations that may persist observations or refresh table data. It accepts
+independent `acceptChanges` and `refreshData` flags, which may be combined.
+`acceptChanges` maps to the existing model/engine change acceptance (`force`);
+`refreshData` uses the configured data source and never accepts client paths.
+The operation returns the updated state and notices. Incompatible inputs
+remain non-forceable. See [rest_api_spec.md](rest_api_spec.md).
+
 ### Session Concepts
 
 A **session** is one configuration run against a model source. Persistence includes the model source and inputs, pinned table data, change and audit metadata, and a finished snapshot when applicable.
@@ -51,9 +68,18 @@ The existing file store is the default local implementation. Its `load` / `save`
 interface has no compare-and-swap or locking contract: concurrent
 read-modify-write operations, including REST requests and CLI commands sharing a
 store, can lose updates. Atomic file replacement does not prevent lost updates.
-Safe concurrent or horizontally scaled deployment requires coordination or an
-explicitly specified stronger storage/operation contract; simply substituting a
-database for the file store is not sufficient.
+For v1, run one backend process and serialize all operations for a session in
+that process. Do not run the CLI concurrently against the backend's store and
+do not deploy multiple backend instances. Cross-process and multi-instance
+coordination are deferred; simply substituting a database for the file store
+would not by itself prevent stale overwrites.
+
+Guest sessions are owned by the authenticated guest principal; session IDs are
+not authorization credentials. Ownership and expiry metadata must persist
+across session writes and process restarts, but the decision whether this
+backend-only metadata belongs in the session record or in a separate
+persistent registry remains open. Existing records without ownership metadata
+are legacy author-only sessions; never assign them to a guest automatically.
 
 ### Integration contracts
 
@@ -173,6 +199,11 @@ interface DeriveOptions {
 - Finished reads always use snapshots; reject `modelPath`/`force`/`refreshData` on finished reads as `invalid_argument`
 - Set/reset/finish on a finished session always reject with `session_finished`
 - Locale as a positional string is not part of this API
+
+The backend-specific non-persisting read mode is additive and must not change
+the default persistence behavior relied on by existing CLI/library callers.
+Its exact option signature is an implementation detail; REST `GET` behavior
+must satisfy the read-only rule above.
 
 ### Commands
 

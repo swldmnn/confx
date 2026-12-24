@@ -10,8 +10,9 @@ the REST API or require a running server. The proposed REST API is a separate
 exposure component that will reuse the session layer for both web UIs.
 
 The CLI's local file paths are not a precedent for accepting paths from HTTP
-clients. If CLI and backend operate on the same session store, their operations
-need coordination: the current store does not prevent concurrent lost updates.
+clients. V1 does not support concurrent CLI and backend access to one session
+store. Stop the backend before operating on its store with the CLI; the JSON
+store does not prevent cross-process lost updates.
 
 ## Commands
 

@@ -4,14 +4,12 @@
 
 The core, session layer, CLI and golden test harness are implemented in the
 existing single-package TypeScript project. The core evaluates and validates
-models, including tables; sessions support pinned data, refresh, derivation,
-change detection, finish snapshots and diffs. The CLI exposes the implemented
-session and model-test workflows. Existing models and tests provide working
-examples and regression coverage.
+models, including tables. Sessions support pinned data, refresh, derivation,
+change detection, finish snapshots and diffs. Existing models and tests
+provide working examples and regression coverage.
 
-The implementation currently supports the local CLI/development workflow. The
-target application described in [architecture.md](architecture.md) is not yet
-complete:
+The implemented product is currently the local CLI/development workflow. The
+target application in [architecture.md](architecture.md) is not yet complete:
 
 | Area | State |
 |---|---|
@@ -22,178 +20,141 @@ complete:
 | Backend package/server and REST API | Not implemented |
 | Managed model registry/discovery | Not implemented |
 | HTTP authentication, authorization and protected authoring API | Not implemented |
-| REST-safe storage/concurrency guarantees | Not implemented; current file store can lose concurrent updates |
+| REST-safe storage/concurrency guarantees | Not implemented |
 | Independent React end-user frontend | Not implemented |
-| Full application integration, deployment and browser tests | Not implemented |
-
-The specifications describe the required core/session behavior and propose the
-remaining application components. Those proposals are drafts: resolve the
-decisions in Milestone 0 before implementation. Do not treat an unresolved
-choice below as an implementation default.
+| Application integration, deployment and browser tests | Not implemented |
 
 ## Roadmap
 
-Milestones are ordered by dependency. Complete Milestone 0 first; implementation
-work must not start until its decisions and acceptance criteria are recorded
-in the relevant specifications. Subsequent milestones can then be addressed
-one at a time.
+Milestone 0 is the mandatory first step: resolve remaining specification gaps
+before starting implementation. Record decisions in the relevant component
+specifications. Once M0 is closed, work through the implementation milestones
+in order, updating this document as each milestone changes state.
 
-### M0 — Clarify the specification (mandatory first step)
+### M0 — Clarify the specification (in progress)
 
-**Goal:** Turn the architecture and component-spec drafts into an agreed,
-testable implementation contract. Record decisions in the normative component
-specifications, not only in this progress document.
+**Goal:** Ensure the architecture and component specifications form an agreed,
+testable implementation contract.
+
+**Recorded decisions:** Deployment uses a separately hosted frontend and a
+single Node.js backend configured by YAML/environment overrides. The root
+package remains the backend/core/session/CLI; the frontend is an independent
+Vite/React/TypeScript workspace. Models are discovered by managed directory
+IDs under one configured root; v1 uses file-backed tables and stop/replace/
+restart model publication. The REST API is unversioned under `/api`, uses
+explicit guest and operator-managed author credentials, read-only GETs and
+explicit synchronization, and applies the documented status/error policy.
+Local authoring is opt-in, loopback-only, authenticated and root-confined.
+V1 uses JSON session files, one backend process and per-session serialization;
+concurrent CLI/server access and multiple instances are unsupported. Guest
+session listing is not public; retention, frontend behavior, Playwright
+coverage and release constraints are documented in the component specs.
+
+**Remaining points to specify**
+- Decide whether backend-only ownership/expiry metadata belongs in each
+  session record or in a separate persistent registry.
+- Decide whether guest-session absolute expiry is additionally capped by
+  guest-principal creation/expiry time.
+- Decide whether local authoring exposes per-call table overrides confined to
+  the configured model root. Public endpoints do not accept file paths, URLs
+  or table overrides.
+- Specify exact HTTP status mappings for individual error codes under the
+  agreed general status policy.
 
 **Subtasks**
-- Decide initial deployment topology, configuration, model/data roots and
-  what “external models without application redeployment” means operationally.
-- Finalize managed model discovery: identifiers, metadata/localization,
-  duplicates, invalid candidates, version selection, freshness/cache behavior
-  and consistent publication of model, translation and table resources.
-- Finalize REST routes and versioning, request/response schemas, status/error
-  mappings, validation exposure, locale/options placement and safe-method,
-  retry/idempotency and caching behavior.
-- Define API-key issuance/rotation, browser credential delivery, key
-  permissions, session ownership/isolation, CORS and production HTTPS
-  termination. A static frontend must not contain a shared secret.
-- Define local authoring capabilities, enablement, authentication and origin
-  protections; configured-root policy; path and symlink rules; model/session
-  selection; and the operations exposed to authors.
-- Select the initial session concurrency guarantee across REST requests,
-  CLI processes and backend instances. Decide whether file storage is
-  single-writer only or will gain coordination; define failure behavior.
-- Decide session retention/expiration and whether listing is needed. Clarify
-  whether API-backed data providers are out of scope for the first release.
-- Select frontend build/routing/styling/state tools, deployment URL
-  configuration and application-string localization approach.
-- Define release and test acceptance criteria, including the resolution of the
-  locally patched CEL dependency before publishing.
+- [x] Record the decisions above in the relevant component specifications.
+- [ ] Resolve the remaining points and reconcile cross-spec references.
+- [ ] Confirm the component specs agree and mark M0 complete before M1 starts.
 
-**Open questions / points to specify**
-- All bullets above are open in [architecture.md](architecture.md) or the
-  draft REST, model-management, data-source, storage and frontend specs.
-- Which decisions are release blockers, and which are explicitly deferred?
-- Who/what is the authority for approving and recording the decisions?
-
-**Exit criteria:** No blocking behavior is left implicit; the component specs
-agree on contracts and security boundaries; deferred work is explicitly
-identified.
+**Exit criteria:** No blocking behavior is implicit; unresolved/deferred
+behavior is explicitly identified; the contracts and security boundaries
+agree across the component specs.
 
 ### M1 — Backend package and runtime foundation
 
-**Goal:** Establish the independently buildable/deployable Node.js backend
-without changing the public core/session contracts.
+**Goal:** Establish the independently deployable Node.js backend without
+changing public core/session behavior.
 
 **Subtasks**
-- Add the backend package and server entry point to the monorepo; keep the core
-  free of Node-only imports and preserve existing exports and CLI behavior.
-- Add validated server configuration for deployment mode, bind address,
-  trusted origins, model/data roots and session store.
-- Establish separate production and local-authoring modes; authoring is off by
-  default outside the explicitly enabled local setup.
-- Add focused package/build checks and a minimal server startup/integration
-  test.
+- Add the backend server entry point and validated runtime configuration.
+- Implement production and local-authoring modes; authoring stays disabled
+  unless explicitly enabled and bound to loopback.
+- Implement liveness/readiness behavior specified by the REST contract.
+- Add focused package/build checks and a minimal startup/integration test.
 
-**Open questions / points to specify**
-- Confirm package layout, build output, start command and environment/config
-  schema.
-- Specify health/readiness behavior and how runtime configuration errors are
-  surfaced.
+**Open points**
+- Set concrete config keys, environment-variable names and build/start scripts
+  within the agreed YAML configuration contract.
 
 ### M2 — Model registry and backend data integration
 
-**Goal:** Resolve managed identifiers to trusted models and provide the
-backend's model/data source adapters.
+**Goal:** Resolve managed model IDs and adapt model/table loading to existing
+`ModelSource` and `DataSource` contracts.
 
 **Subtasks**
-- Implement model discovery, metadata and deterministic identifier resolution
-  according to M0 decisions; report invalid candidates and discovery failures
-  explicitly.
-- Adapt registry model loads to the existing `ModelSource` contract, including
-  translations and coherent reads of related resources.
-- Adapt file-backed table loading to the existing `DataSource` contract;
-  preserve strict validation, per-session pinning and explicit refresh.
-- Enforce configured-root confinement for model, translation and table
-  references, including traversal and symlink escape rejection.
-- Test discovery, updates without code redeployment, invalid resources,
-  isolation from arbitrary client-supplied paths and session behavior after
-  source changes.
+- Implement root-based discovery, metadata/localization and author diagnostics.
+- Integrate file-backed table loading, validation, pinning and explicit refresh.
+- Enforce configured-root confinement and reject traversal and symlinks.
+- Verify invalid resources, model updates after restart and session behavior
+  after source changes.
 
-**Open questions / points to specify**
-- Final registry identifiers, metadata schema, duplicate policy and invalid
-  model handling.
-- Model/resource freshness, cache invalidation and atomic publication rules.
-- Whether provider composition or non-file data providers are part of the
-  initial release.
+**Open points**
+- No product-scope choices remain beyond M0; determine internal adapter and
+  diagnostic implementation details without changing the agreed contracts.
 
-### M3 — Session storage and concurrency policy
+### M3 — Session storage and concurrency
 
-**Goal:** Make persistence behavior safe and explicit for the selected
-deployment and all supported writers.
+**Goal:** Safely persist complete sessions within the selected v1 deployment
+boundary.
 
 **Subtasks**
-- Preserve the complete `StoredSession` contract, including pinned data,
-  source/data audit history, accepted changes and finished snapshots.
-- Implement the selected coordination strategy across the entire
-  read-modify-write operation, not only the final save.
-- Define and implement behavior for competing updates, lock/version conflicts,
-  process failure and stale writes.
-- Add round-trip, migration/legacy-read, corruption, write-failure and
-  concurrent-operation tests for the chosen guarantee.
+- Preserve inputs, pinned data, audit/change history, ownership/expiry data
+  and finished snapshots.
+- Serialize every operation for a session in the single backend process.
+- Implement author-only paginated listing, guest ownership checks, expiry and
+  daily cleanup.
+- Add round-trip, legacy-read, corruption, write-failure, expiry and
+  serialization tests.
 
-**Open questions / points to specify**
-- Selected store and concurrency mechanism (single-writer restriction,
-  locking, revision/CAS or another specified contract).
-- Whether CLI and REST may share a store; cross-process/instance guarantee and
-  recovery behavior.
-- Retention, expiration, backup/migration and session listing requirements.
+**Open points**
+- Implement the ownership/expiry representation and expiry rule after M0
+  resolves the remaining persistence and principal-lifetime questions.
+- Preserve legacy sessions as author-only; do not assign them to guests.
 
 ### M4 — REST API and security
 
-**Goal:** Expose the session operations to both UIs through a stable, secured
+**Goal:** Expose the session operations to both UIs through the agreed secured
 HTTP contract.
 
 **Subtasks**
-- Implement model discovery/metadata and the approved session routes by
-  invoking the session layer directly.
-- Map session envelopes, notices, diagnostics, conflicts, finish refusal,
-  derivation results and typed errors without losing distinctions.
-- Implement API-key authentication and server-side authorization, session
-  isolation, HTTPS/proxy assumptions and configured CORS.
-- Implement authoring endpoints separately; enforce opt-in, loopback,
-  credentials, origin protections and configured-root restrictions.
-- Reject arbitrary paths, file URLs and data-file overrides on ordinary
-  endpoints; sanitize errors and never expose secrets or internal paths.
-- Test all mappings, validation, unauthorized access, path/symlink escapes,
-  retries and concurrency under the selected policy.
+- Implement discovery, session, guest-auth and local-authoring routes.
+- Map envelopes, notices, diagnostics, conflicts, finish refusal and typed
+  errors without losing distinctions.
+- Implement guest refresh rotation, API-key authorization, rate limits,
+  ownership, CORS and TLS configuration.
+- Reject arbitrary paths/URLs and sanitize responses and logs.
+- Test status/error mappings, access control, expiry, refresh, rate limits and
+  session behavior.
 
-**Open questions / points to specify**
-- Final route/version contract, HTTP status mapping and public error details.
-- Credential provisioning/rotation and browser-compatible authorization
-  without embedding a shared API key in static assets.
-- Session ownership/access model and which authoring actions each role may use.
-- Placement of `force`/refresh options and safe-method, retry and cache policy.
+**Open points**
+- Resolve the per-error status table in M0; define only safe structured error
+  details during implementation.
 
 ### M5 — Adapt the development UI
 
-**Goal:** Keep the existing vanilla-JavaScript authoring tool while moving its
-session operations to the shared backend REST API.
+**Goal:** Keep the vanilla-JavaScript authoring tool and move its session
+operations to the shared REST API.
 
 **Subtasks**
-- Replace direct/local session behavior with REST calls; retain model and saved
-  session selection, inspection, testing and diagnostics through authorized
-  authoring operations.
-- Handle authentication, notices, validation errors, conflicts, model/data
-  changes and finished snapshots explicitly.
-- Verify UI file operations stay within configured roots and remain disabled
-  in normal deployments.
-- Add integration/browser coverage against the same backend used by the
-  end-user frontend.
+- Connect model/session selection, configuration, inspection and diagnostics
+  to authorized authoring operations.
+- Handle authentication, notices, validation errors, conflicts and snapshots.
+- Keep inspection read-only and file access inside the configured roots.
+- Add integration/browser coverage against the shared backend.
 
-**Open questions / points to specify**
-- Final authoring workflow and which capabilities remain local-only.
-- How authors provision credentials and select permitted model/session roots.
-- Whether any existing dev-UI behaviors are intentionally removed or changed.
+**Open points**
+- Resolve in M0 whether authoring needs root-confined per-call table
+  overrides; do not expose arbitrary client paths or URLs.
 
 ### M6 — Independent React end-user frontend
 
@@ -201,46 +162,39 @@ session operations to the shared backend REST API.
 the public REST contract.
 
 **Subtasks**
-- Set up the selected TypeScript frontend toolchain and independent build.
-- Implement model discovery, session start, parameter set/reset, dynamic
-  choices, state/conflict rendering, next-open guidance and provisional
-  results.
-- Implement finish refusal/success, read-only finished sessions and any
-  authorized derivation flow.
-- Support backend-localized model content and separately localized
-  application-owned strings.
-- Handle request failures, authentication/authorization errors, stale
-  responses and ambiguous mutation timeouts without silently replaying
-  requests.
-- Add accessibility, responsive-layout, component and browser workflow tests.
+- Build the independent TypeScript frontend with React Router, CSS Modules
+  and built-in React state.
+- Implement discovery, session configuration, next-open guidance, results,
+  finish refusal/success and authorized derivation.
+- Support English/German UI strings, browser-locale default, user selection
+  and runtime backend URL configuration.
+- Handle ambiguous mutation timeouts without automatic replay.
+- Add accessibility, responsive, component and Playwright workflow tests.
 
-**Open questions / points to specify**
-- Approved UI framework/tooling, routing, styling and client state approach.
-- Application locale policy and supported locales.
-- Browser credential acquisition and session-recovery UX, based on M0's
-  authorization decision.
+**Open points**
+- Finalize visual design and application-string organization during
+  implementation without changing the chosen stack or locale behavior.
 
 ### M7 — End-to-end release and operational verification
 
-**Goal:** Verify the full target system and document how to run and deploy it.
+**Goal:** Verify the full application and document local setup and deployment.
 
 **Subtasks**
-- Build/test backend and frontend independently and verify the production
-  frontend-to-backend HTTPS/CORS configuration.
-- Exercise end-user and local authoring flows end-to-end, including data
-  refresh, model changes, finish blockers, snapshots and derivation.
-- Verify storage guarantees with the supported mix of REST, CLI and server
-  instances; confirm model updates are observed according to policy.
-- Document local setup, deployment configuration, security boundaries,
-  operational limitations and release procedure.
-- Confirm core/session goldens remain green and add application-level tests
-  without moving transport/UI behavior into the core harness.
+- Build/test backend and frontend independently; verify production HTTPS and
+  credentialed CORS configuration.
+- Exercise guest and authoring flows, model/data changes, snapshots,
+  derivation, expiry and cleanup end to end.
+- Run `pnpm check` and application/browser tests; verify the single-process
+  v1 operating boundary.
+- Document configuration, security boundaries, operational limitations and
+  release procedure.
+- Keep the first release application-only. Do not publish the npm package
+  until the locally patched CEL dependency is upstreamed or safely
+  bundled/forked.
 
-**Open questions / points to specify**
-- Final deployment topology, operational monitoring/logging and backup
-  expectations.
-- Release criteria and the supported concurrency/scaling envelope.
-- CEL patch upstream/bundling resolution required for package publication.
+**Open points**
+- Capture operational logging/monitoring and deployment procedures as part
+  of release documentation; v1 has no formal availability/throughput SLA.
 
 ## Validation
 
@@ -250,6 +204,5 @@ Keep the existing regression baseline green with:
 pnpm check
 ```
 
-Each milestone must add and run the focused tests for its contracts before
-moving to the next milestone. Documentation-only roadmap edits do not require
-test execution.
+Each implementation milestone must add and run focused tests for its
+contracts. Documentation-only roadmap updates do not require test execution.

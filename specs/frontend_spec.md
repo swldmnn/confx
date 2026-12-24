@@ -1,6 +1,6 @@
 # confX: User-Facing Frontend Specification
 
-**Status: draft; not implemented.** This is the independent React frontend for
+**Status: initial decisions recorded; not implemented.** This is the independent React frontend for
 end-user product configuration, not the existing vanilla JavaScript
 development UI. Both will use the shared backend REST API; authors run a
 local backend for development workflows. See [architecture.md](architecture.md)
@@ -13,11 +13,13 @@ and [rest_api_spec.md](rest_api_spec.md).
   REST API; it does not call the session library or access server files.
 - Support responsive layouts and accessible semantic controls, including
   keyboard and screen-reader access.
-- Use TypeScript. Build tooling, routing, styling and state-management
-  libraries are not yet selected.
-- Configure the backend URL for the deployment. Browser-to-backend production
-  traffic uses HTTPS and compatible, restricted CORS settings when
-  cross-origin.
+- Use Vite, React and TypeScript with React Router, CSS Modules, and built-in
+  React state/reducer; no external state/cache library initially.
+- Load the backend URL from a deployment-provided runtime config file so the
+  same built frontend can target different environments.
+- Browser-to-backend production traffic uses HTTPS and credentialed CORS for
+  configured exact origins. Frontend and API must be on compatible same-site
+  domains for the guest refresh cookie.
 
 ## User workflow
 
@@ -33,9 +35,14 @@ and [rest_api_spec.md](rest_api_spec.md).
    differences and an unavailable-baseline diagnostic rather than modifying
    the source session.
 
-The UI must handle model/data refresh and model/engine change errors explicitly
-when the eventual API exposes these operations. It must not silently apply
+Use the explicit synchronization action when the user chooses to accept
+applicable model/engine changes or refresh table data. Never silently apply
 `force` or discard incompatibility diagnostics.
+
+The current guest session is addressable by a session route such as
+`/sessions/:id`. Public users do not receive a server-side session listing;
+the session ID in the URL is not authorization, and the guest credential is
+still required to resume it.
 
 ## State and rendering
 
@@ -66,26 +73,35 @@ as transported by the eventual REST contract:
 Use the REST contract once finalized; do not send server paths, file URLs or
 store directories. Treat the server state as authoritative after every
 operation. Within one browser, coordinate overlapping mutations and avoid
-applying stale responses out of order. An ambiguous timeout may have occurred
-after a mutation succeeded: reload the session before offering an informed
-retry, rather than automatically replaying a non-idempotent request.
+applying stale responses out of order. Do not automatically replay requests
+after ambiguous timeouts. Reload state before offering a retry for an existing
+session. A timed-out `start` or `derive` can create an unknown duplicate
+session in v1; such duplicates expire through retention cleanup.
 
-Client-side coordination does not protect against other browsers, CLI
-processes or backend instances. Cross-client concurrency guarantees and
-conflict handling remain open in the backend/storage specifications.
+Client-side coordination does not protect against other browsers. The backend
+serializes per-session operations within its single process; concurrent
+CLI/server access to one store and multiple backend instances are unsupported
+in v1.
 
 ## Localization and credentials
 
-Use backend-localized model texts when a locale is requested, retaining the
-core's fallback information. Application-owned UI strings are localized
-separately; do not hardcode model-specific variable labels into the app.
+The application-owned UI supports English and German. Initialize from the
+browser locale when supported, otherwise English; provide a language selector
+and remember the user's preference locally. Send that selected locale through
+`Accept-Language`; the backend negotiates a model-supported locale and returns
+fallback information. Do not hardcode model-specific labels.
 
-API keys are the initial backend authentication choice, but browser
-credential acquisition, storage and session authorization are not decided.
-Do not embed a shared secret in static frontend assets or assume localStorage
-is a secure credential vault. Authentication failures and authorization
-failures must be distinguishable from expired or missing configuration
-sessions; a missing session alone does not prove expiration.
+Public end users do not need accounts, identity-provider setup or API keys.
+The backend issues a 30-minute guest access JWT; keep it in memory only. A
+rotating `Secure`, `HttpOnly`, `SameSite=Strict` refresh cookie restores the
+same guest principal for 7 idle days, up to 30 days absolute. Refresh-token
+reuse revokes the token family. There is no logout endpoint in v1. Lost or
+expired refresh credentials cannot be recovered; do not treat a session ID as
+a credential or expose access/refresh tokens in URLs or persistent browser
+storage. Author API keys are only for the local development UI.
+
+Differentiate authentication/authorization errors from missing or expired
+sessions. A missing session alone does not prove expiration.
 
 ## Verification
 
@@ -93,6 +109,6 @@ Test discovery, parameter inputs, dynamic availability, structured conflicts,
 warnings, localization fallbacks, provisional results, finish refusal and
 success, finished reads, derivation diagnostics, and request failures. Test
 rapid input and ambiguous network failures without relying on client-side
-serialization as a server concurrency guarantee. Browser tests exercise the
-frontend against the shared API; development UI authoring workflows are tested
-separately against the same backend.
+serialization as a server concurrency guarantee. Use Playwright for browser
+end-to-end tests of the frontend and local development UI against the shared
+API.

@@ -1,6 +1,7 @@
 # confX: Data Sources Specification
 
-**Status: draft for backend integration.** Existing table semantics and
+**Status: v1 file-provider scope agreed; backend integration is not implemented.**
+Existing table semantics and
 `DataSource` contracts are authoritative in [core_spec.md](core_spec.md)
 section 3.12 and [session_spec.md](session_spec.md).
 
@@ -9,8 +10,9 @@ section 3.12 and [session_spec.md](session_spec.md).
 External table rows provide reference data such as prices and availability.
 The model declares table shape; the session layer loads and validates the data
 before passing it to the pure core. File-backed sources are the initial
-implementation; an injected provider can later obtain data from an API or
-another system without changing the model evaluator.
+implementation. v1 uses file-backed providers only; API-backed providers are
+deferred. The injectable `DataSource` boundary remains available for future
+providers.
 
 ```yaml
 tables:
@@ -53,17 +55,20 @@ interface DataSource {
 
 The session layer validates the returned tables, computes the data identity
 and persists the pinned rows. `dataVersion` is an optional informational
-provider label. A provider-composition mechanism, identifiers and configuration
-for API providers remain open; any implementation must adapt to this contract
-or explicitly specify and migrate a replacement.
+provider label. Provider composition, identifiers and configuration for API providers are
+deferred; any future implementation must adapt to this contract or explicitly
+specify and migrate a replacement.
 
 ## File sources and overrides
 
 The default loader accepts YAML or JSON row lists from a table's `source`,
-resolved relative to a path-backed model file. An embedded model has no
-filesystem base, so it requires an injected provider, explicit file overrides,
-or `keepData` when deriving. Missing or unreadable sources produce
-`data_source_error`; malformed or invalid table data produces `data_invalid`.
+resolved relative to a path-backed model file. In the backend, the model root
+is the single configured root for models, translations and table files; all
+resolved paths must remain beneath it. Symlinks are rejected beneath this root.
+An embedded model has no filesystem base, so it requires an injected provider,
+explicit file overrides, or `keepData` when deriving. Missing or unreadable
+sources produce `data_source_error`; malformed or invalid table data produces
+`data_invalid`.
 
 Local library and CLI callers may pass per-table `dataFiles` / `--data`
 overrides. Overrides apply to that call only and are not persisted as source
@@ -79,9 +84,11 @@ confx start models/cutToSizePanels/cutToSizePanels.yaml \
   --data products=models/cutToSizePanels/data/panels.yaml
 ```
 
-Ordinary HTTP requests cannot supply file paths or URLs. Any local authoring
-override mechanism must be explicitly authorized and constrained to configured
-roots, including referenced files and symlinks. Its API remains open.
+Public session endpoints cannot supply file paths or URLs. The local authoring
+API validates the model's declared table sources beneath the configured root.
+Whether authoring exposes per-call table overrides constrained to that root
+remains open; do not accept arbitrary client paths or URLs. The CLI retains
+its existing local `--data` override behavior.
 
 ## Session lifecycle
 
@@ -115,4 +122,5 @@ ambiguous.
 Test valid and invalid rows, missing sources, file overrides, injected
 providers, pinning and refresh (including a refused finish), derivation with
 and without `keepData`, embedded sources and failure atomicity. Integration
-tests must also cover the authoring access boundary.
+Tests must also cover the authoring access boundary, configured-root
+confinement, symlink rejection, and author validation of declared table files.

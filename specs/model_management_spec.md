@@ -1,6 +1,6 @@
 # confX: Model Management Specification
 
-**Status: draft; registry and backend integration are not implemented.**
+**Status: decisions recorded; registry and backend integration are not implemented.**
 The model format and validation rules are authoritative in
 [core_spec.md](core_spec.md); session source and change behavior are
 authoritative in [session_spec.md](session_spec.md).
@@ -46,18 +46,40 @@ the model's optional `model` field is informational and is not by itself a
 guaranteed unique registry key. Never treat an arbitrary HTTP identifier as a
 filesystem path.
 
-The discovery convention, ID assignment, duplicate handling, metadata and
-localization schema, invalid-model reporting, and support for multiple model
-versions remain open. A discovery failure or invalid candidate must not be
-silently presented as a successful empty registry. Exact HTTP routes and status
-codes are proposals in [rest_api_spec.md](rest_api_spec.md). No model-list or
-model-show CLI command is currently specified.
+### v1 discovery contract
+
+- The configured model root contains one directory per model, as an immediate
+  child. The directory name is the case-sensitive managed model ID and must
+  match the model identifier pattern. The optional model `model` field remains
+  informational and need not match this ID.
+- A candidate directory must contain exactly one top-level `*.yaml` file.
+  Missing/ambiguous model files, invalid IDs, parse/schema/translation errors
+  make that candidate invalid.
+- Public listing returns valid candidates only. Author-only discovery also
+  returns structured diagnostics for invalid candidates, without exposing
+  absolute paths. A root with no candidates or no valid candidates returns an
+  explicit catalog-unavailable error, not a successful empty list. If some
+  candidates are valid, they remain discoverable while authors see diagnostics
+  for the rest.
+- Each directory ID identifies its one current model. The registry does not
+  expose immutable revisions, selection or rollback in v1; `modelVersion`
+  remains informational.
+- Public summaries contain `id`, `modelVersion`, localized `name` and optional
+  `description`, `defaultLocale`, supported locales and fallback information.
+  Names use top-level `nameKey`/`descriptionKey` with defaults
+  `model.name`/`model.description`; missing translations warn and fall back to
+  the key. Public responses do not expose source paths or file contents.
+- Raw model YAML, translations and table files are available only to
+  authorized local authors through read-only inspection. Model discovery and
+  authoring routes are described in [rest_api_spec.md](rest_api_spec.md).
 
 ## Updates and consistency
 
-- Model files can change without deploying application code. The backend must
-  observe changes according to a documented freshness policy; a cache, if
-  introduced, must not silently serve indefinitely stale files or translations.
+- Model files can change without deploying application code. v1 does not cache
+  registry contents: requests read current files. To avoid mixed model,
+  translation and table versions, operators stop the backend, replace the
+  complete model bundle under the configured root, then restart it. No
+  in-process hot reload or revision activation is provided.
 - Unfinished path-backed sessions resolve their source and apply existing
   logic-hash, text-hash and engine-version checks. Logic or engine-major
   changes can require `force`; incompatible stored inputs cannot be forced.
@@ -66,26 +88,25 @@ model-show CLI command is currently specified.
   automatically when source files change. Derivation follows the session
   specification, including embedded-source and target-selection rules.
 - Failed loading or validation must report an error; do not silently substitute
-  a stale cached model. Define a coherent publication/read strategy for model
-  files and referenced resources so updates do not mix incompatible versions.
-- Multi-instance deployments need consistent model visibility and a defined
-  rollout and cache-coherence policy. A shared cache alone is not a consistency
-  guarantee.
+  a stale cached model. The stop/replace/restart publication procedure keeps
+  model files and referenced resources from being updated during requests.
+- Multi-instance deployments and cross-instance visibility are deferred.
 
 ## Authoring and security
 
-Local authoring runs against configured roots on the author's own backend.
-Restrict authoring operations to authorized authors, bind them to loopback,
-disable them by default in normal deployments, and enforce origin protections.
-Resolve paths safely, including model references to translations and table
-sources; reject traversal and symlink escapes. Ordinary REST requests must not
-provide arbitrary file paths or URLs. The exact authoring endpoints and
-credential provisioning remain open.
+Local authoring runs against the configured model and session roots on the
+author's own backend. It is disabled by default, requires an author API key,
+binds to loopback and validates the browser origin. The same backend serves
+the development UI on that origin. The model root includes model files,
+translations and table resources; reject traversal and all symlinks beneath
+the root. Ordinary REST requests accept no arbitrary paths or URLs. The UI may
+inspect source files read-only and validate declared table sources; it does
+not edit source files or run model suites.
 
 ## Verification
 
-Test model discovery and duplicate/error handling once their rules are
-specified; local selection within configured roots; unauthorized and escaped
-paths; invalid models and translations; and updates without redeployment.
-Exercise unfinished-session change checks, incompatible inputs, finished
-snapshot reads and multi-instance visibility against the selected policy.
+Test directory-based discovery, invalid-candidate diagnostics, empty/unusable
+catalog errors, localized metadata, root confinement, symlink rejection,
+author-only source inspection, validation and updates without application-code
+redeployment. Exercise unfinished-session change checks, incompatible inputs
+and finished-snapshot reads. Do not claim multi-instance behavior in v1.

@@ -1,9 +1,10 @@
 # confX: REST API Specification
 
-**Status: draft; not implemented.** Routes and HTTP status mappings below are
-proposals, not an existing API or a finalized compatibility contract. The
-session semantics and payloads are defined by [session_spec.md](session_spec.md)
-and [core_spec.md](core_spec.md), especially sections 3.9-3.12. See
+**Status: initial contract decisions recorded; API not implemented.** The
+route families and policies below are the v1 baseline. Remaining detail-level
+open points are tracked in [progress.md](progress.md). The session semantics
+and payloads are defined by [session_spec.md](session_spec.md) and
+[core_spec.md](core_spec.md), especially sections 3.9-3.12. See
 [architecture.md](architecture.md) for the application boundary.
 
 ## Responsibilities
@@ -14,10 +15,11 @@ validates HTTP requests, authenticates and authorizes callers, resolves managed
 model identifiers, invokes the session layer, and maps its results and errors
 to HTTP. The CLI continues to call the session layer locally, without HTTP.
 
-Model authors run a local backend against configured files. Additional
-authoring capabilities are disabled in normal deployments, explicitly
-enabled for local use, loopback-bound and restricted to authorized authors.
-Their exact routes and credentials are undecided.
+Model authors run a local backend against configured files. Authoring mode is
+disabled by default, explicitly enabled, bound to loopback and restricted to
+an operator-provisioned author API key. The backend serves the development UI
+from the same loopback origin; the UI accepts the key for the current browser
+session only. In production the authoring routes and UI assets are disabled.
 
 ## Contract principles
 
@@ -34,44 +36,76 @@ Their exact routes and credentials are undecided.
 - Errors preserve an actionable code and safe structured details where
   appropriate. Never expose stack traces, secrets, internal paths or other
   sensitive details. Authorization is enforced server-side.
-- HTTP clients must not assume CLI exit codes are HTTP status codes. Exact
-  status mapping, versioning and public error-detail policy remain open.
+- All API routes use the unversioned `/api` prefix. The session operation set
+  below is the v1 baseline.
+- Every API success uses `{data, notices}`, including an empty `notices` array
+  where no notices apply. Errors use the sanitized `{error}` envelope.
+- API responses use `Cache-Control: no-store`. Model discovery reads current
+  files and session responses may be personalized or change between requests.
+- HTTP clients must not assume CLI exit codes are HTTP status codes.
 
-## Proposed session operations
+## Routes
 
-The route names below illustrate a possible HTTP interface. They must be
-finalized together with option placement, status codes and versioning.
 `modelId` and `targetModelId` are managed identifiers, not filesystem paths.
+The API is unversioned under `/api`; route versioning is deferred until a
+compatibility requirement exists.
 
-| HTTP operation (proposal) | Session operation | Successful `data` |
+### Public and guest-auth routes
+
+| HTTP operation | Access | Successful `data` |
 |---|---|---|
-| `POST /sessions` with `modelId`, optional `initialValues` | `startSession` | `{sessionId, state}` |
-| `GET /sessions/{id}` | `getState` | `SessionState` |
-| `POST /sessions/{id}/parameters/{parameterId}` with `value` | `setParameter` | `SessionState` |
-| `DELETE /sessions/{id}/parameters/{parameterId}` | `resetParameter` | `SessionState` |
-| `GET /sessions/{id}/lines` | `getOrderLines` | `Result` |
-| `GET /sessions/{id}/next` | `getNextOpenParameter` | `VariableState` or `null` |
-| `POST /sessions/{id}/finish` | `finishSession` | `FinishData` |
-| `POST /sessions/{id}/derive` | `deriveSession` | `DeriveData` |
-| `POST /validate` with a managed model identifier | `validateModelFile` | `{valid, diagnostics}` |
+| `GET /api/models` | Public, rate-limited | Valid localized model summaries |
+| `GET /api/models/{modelId}` | Public, rate-limited | Selected model summary; no source files |
+| `POST /api/auth/guest` | Public, rate-limited | `{accessToken, tokenType: "Bearer", expiresIn: 1800}` |
+| `POST /api/auth/refresh` | Refresh cookie | `{accessToken, tokenType: "Bearer", expiresIn: 1800}` |
 
-Model discovery also requires listing available models and retrieving a
-selected model's metadata. The response schema, discovery rules and model ID
-mapping are open; see [model_management_spec.md](model_management_spec.md).
-Validation is an authoring capability unless a separate authorization policy
-explicitly permits it.
+### Session routes
+
+| HTTP operation | Session operation | Successful `data` |
+|---|---|---|
+| `POST /api/sessions` with `modelId`, optional `initialValues` | `startSession` | `{sessionId, state}` |
+| `GET /api/sessions/{id}` | `getState` | `SessionState` |
+| `POST /api/sessions/{id}/parameters/{parameterId}` with `value` | `setParameter` | `SessionState` |
+| `DELETE /api/sessions/{id}/parameters/{parameterId}` | `resetParameter` | `SessionState` |
+| `GET /api/sessions/{id}/lines` | `getOrderLines` | `Result` |
+| `GET /api/sessions/{id}/next` | `getNextOpenParameter` | `VariableState` or `null` |
+| `POST /api/sessions/{id}/finish` | `finishSession` | `FinishData` |
+| `POST /api/sessions/{id}/derive` | `deriveSession` | `DeriveData` |
+| `POST /api/sessions/{id}/sync` | Session synchronization | `SessionState` |
+
+Authoring-only routes:
+
+| HTTP operation | Purpose |
+|---|---|
+| `GET /api/authoring/models` | Valid model summaries and diagnostics for invalid candidates |
+| `GET /api/authoring/models/{modelId}/source` | Read-only model, translation and declared table-file inspection |
+| `POST /api/authoring/models/{modelId}/validate` | Validate model, translations and all declared table sources |
+| `GET /api/authoring/sessions` | Paginated summaries from the configured local store |
+
+The authoring UI supports selecting managed models and stored sessions,
+starting, changing/resetting, deriving/cloning and finishing configurations,
+and inspecting state, results and diagnostics. Source inspection is read-only.
+Model-suite execution remains CLI-only. Authoring file paths are resolved
+within the configured model root; client-supplied arbitrary paths and URLs are
+not accepted.
 
 ### Options and lifecycle
 
 - Initial values may set parameters and constant internals, not outputs or
   calculated internals. Set and reset apply only to parameters.
-- Reads support locale selection; next-open supports `includeOptional`.
-  Localization preserves the core's fallback behavior.
-- Unfinished-session operations may need explicit `force` and `refreshData`.
-  The transport must expose these without accepting client filesystem paths.
-  Their exact HTTP placement and authorization remain open. `force` can
-  accept model logic or engine-major changes but cannot override
-  `incompatible_inputs`.
+- The API negotiates the response locale from weighted `Accept-Language`
+  preferences: exact supported locale, then a supported base-language match,
+  then the model's `defaultLocale`, then translation-key fallback. Return the
+  core fallback information. The frontend sends its selected UI locale in this
+  header. Next-open supports `includeOptional`.
+- GET routes are strictly read-only. The REST adapter uses a non-persisting
+  session read mode; it does not save observed model/text metadata or extend
+  session retention. Mutating options are never hidden in GET requests.
+- `POST /api/sessions/{id}/sync` accepts independent `acceptChanges` and
+  `refreshData` flags, which may be combined. It explicitly accepts applicable
+  model/engine changes and/or reloads pinned table data, then returns state and
+  notices. It accepts no file path or table override. Incompatible inputs
+  cannot be forced.
 - Refresh reloads and validates table data before the operation. When rows
   change, preserve `data_changed` notices and data-change history. A refused
   finish can still persist a requested successful data refresh.
@@ -84,10 +118,11 @@ explicitly permits it.
   `session_finished`; finished reads reject model source changes, `force` and
   refresh. See the session specification for all option constraints.
 
-`getState`, `getOrderLines` and `getNextOpenParameter` can persist newly
-observed metadata; options such as refresh or force can persist further
-changes. Before finalizing GET routes, resolve HTTP safe-method, retry and
-caching behavior. Mutating options must not be hidden in GET requests.
+POST operations may persist session changes. Start and derive have no
+Idempotency-Key support in v1: clients must not automatically replay requests
+after ambiguous timeouts; a retry can leave a duplicate session, which is
+removed by retention cleanup. For an ambiguous existing-session mutation,
+reload state before offering a retry.
 
 ### Finish and conflicts
 
@@ -102,9 +137,9 @@ type FinishData =
 
 Refusal is a normal session result, not an invented `unfinished_session`
 exception. Its blockers equal `state.completion.blockers`; do not discard
-state, notices or blocker details. The precise HTTP status for this result is
-an open transport decision. A provisional result must not be treated as an
-order; a successful finish returns the final result and locks the session.
+state, notices or blocker details. Finish refusal returns HTTP 200 with the
+ordinary `FinishData`. A provisional result must not be treated as an order; a
+successful finish returns the final result and locks the session.
 
 ## Errors and authentication
 
@@ -113,36 +148,71 @@ The existing library uses `ConfxError` codes such as `invalid_argument`,
 `incompatible_inputs`, `data_invalid`, `data_source_error`, `session_finished`
 and `storage_error`. Preserve their distinctions when mapping to an HTTP error
 envelope; do not fabricate codes for ordinary conflicts or finish refusal.
-Missing resources, invalid requests, authentication and authorization failures,
-upstream failures and internal errors need distinct, documented mappings.
+Use this initial status policy: malformed requests `400`; unauthenticated or
+expired credentials `401`; authenticated but unauthorized requests `403`;
+missing resources `404`; session/model state conflicts `409`; model or table
+validation failures `422`; unexpected/internal failures `500`; service or
+catalog unavailability `503`. Preserve the existing error code in the JSON
+error envelope. Finish refusal remains HTTP 200. Do not expose stack traces,
+secrets, absolute paths or credentials; never log credentials.
 
-API keys are the selected initial authentication mechanism. Key issuance,
-rotation, browser credential delivery, session ownership and the authorization
-model are unresolved. A key distributed in static frontend assets is not a
-secret. Production traffic uses HTTPS, possibly terminated by a trusted
-reverse proxy. CORS allows only configured trusted frontend origins; local
-authoring endpoints also require origin protections and credentials. Do not
-log credentials.
+### Authentication and authorization
+
+- Model listing/detail and `POST /api/auth/guest` are public and rate-limited.
+  Guest session routes require a bearer access token and enforce session
+  ownership. Public guest clients cannot list sessions; the browser resumes a
+  session by its URL/ID, which is not itself authorization.
+- The backend issues a 30-minute HS256 JWT with a random guest subject and
+  end-user scope. The frontend keeps it in memory and sends it as a bearer
+  token. Bootstrap and refresh return
+  `{data: {accessToken, tokenType: "Bearer", expiresIn: 1800}, notices: []}`.
+- Guest refresh uses a rotating, single-use refresh token in a host-only
+  `__Host-` cookie (`Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, no
+  `Domain`). Refresh tokens are idle-expired after 7 days and have a 30-day
+  absolute lifetime. Reuse of an old refresh token revokes its token family.
+  Refresh state and stable JWT signing keys persist across backend restarts;
+  the signing secret is supplied through secret-managed runtime configuration,
+  with active/previous keys allowed during rotation. There is no logout
+  endpoint in v1.
+- Public guest bootstrap is configurable and rate-limited by default to 30
+  issuances per IP per minute, 10 session starts per guest per minute, and 20
+  unfinished sessions per guest. Operators may tune these values.
+- Operator-provisioned API keys are for authors and trusted service clients,
+  not public browser users. Send them as bearer credentials. Each key has an
+  operator-assigned ID and role; secret values come from a secret manager,
+  environment or mounted secret file. Rotation permits old/new keys to overlap;
+  there is no public key-management endpoint. Authoring requires the author
+  role and local-authoring mode.
+- Frontend and API use HTTPS and compatible same-site domains. Credentialed
+  CORS allows configured exact HTTPS origins only; wildcard origins are
+  forbidden. Local authoring uses same-origin loopback UI/API, validates Host
+  and Origin, and requires credentials. Production TLS terminates in Node.js
+  using mounted certificate/key files; renewal requires a backend restart.
 
 ## Local authoring
 
-The development UI needs equivalents for selecting model and saved-session
-files, inspecting model text, starting and deriving sessions, and displaying
-state, results and diagnostics. The local backend may expose restricted
-authoring operations; it must enforce configured filesystem roots, including
-references in model, translation and table files, and prevent traversal and
-symlink escapes. A loopback listener alone does not establish authorization.
-The exact model/session selection and authoring endpoint design is open.
+The development UI is served by the local backend on loopback over HTTP.
+Authoring routes and assets are disabled unless local-authoring mode is
+explicitly enabled; that mode refuses non-loopback binds. The UI selects models
+by managed ID, lists local sessions as summaries (cursor pagination, newest
+first, default 50 and maximum 100), and can inspect source files read-only.
+Reject traversal and all symlinks beneath the configured model root.
+Legacy session files without guest ownership metadata remain author-only.
 
 ## Concurrency and tests
 
-The existing store cannot prevent lost updates, even with one server process.
-REST requests, retries, CLI operations and multiple instances must be
-considered together. The required guarantee and conflict protocol remain open;
-do not claim a database alone solves read-modify-write races.
+V1 uses the JSON session store on persistent local storage and one backend
+process. Serialize all operations for a session within that process. Do not
+run the CLI concurrently against the same store and do not deploy multiple
+backend instances. Cross-process/multi-instance writes are unsupported.
+`GET /api/healthz` reports liveness; `GET /api/readyz` checks required
+configuration, model-root accessibility and store availability, but does not
+require a valid model. An empty/unusable model catalog returns 503 from model
+discovery.
 
 Integration tests must cover all session operations, payloads and notices,
 finish refusal, model changes, data pinning and refresh, derivation and
 finished reads. Test invalid requests, protected authoring operations, rejected
-filesystem escapes, authentication and authorization, and concurrent access
-against the chosen deployment guarantee. Browser tests cover both UIs.
+filesystem paths and symlinks, authentication/ownership, expiry/refresh
+rotation, configured limits and per-session operation serialization. Playwright
+tests cover both UIs against the backend.

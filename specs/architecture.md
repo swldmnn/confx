@@ -1,9 +1,9 @@
 # confX: Architecture
 
-**Status: proposal under refinement.** Existing core, session and CLI behavior is
-specified in their respective documents. The backend, REST API and user-facing
-frontend are proposed, not implemented. New component specs are drafts and need
-the open decisions below to be resolved before implementation.
+**Status: initial application decisions recorded; implementation pending.**
+Existing core, session and CLI behavior is specified in their respective
+documents. The backend, REST API and user-facing frontend are not implemented.
+Remaining specification decisions are tracked in [progress.md](progress.md).
 
 confX is a product configuration application. A Node.js backend provides model
 management and evaluation through a REST API; an independent React application
@@ -22,8 +22,9 @@ tool.
 - **Reproducible evaluation:** the core evaluates a model, inputs and table data
   deterministically. Sessions pin table data by default and support explicit
   refresh.
-- **Scaling path:** the design permits horizontal scaling, but the initial
-  file-backed deployment does not by itself provide safe multi-instance writes.
+- **Initial scaling boundary:** v1 runs one backend process with per-session
+  request serialization. Multi-instance and concurrent CLI/server access to
+  one store are not supported.
 
 ## System overview
 
@@ -57,15 +58,15 @@ the shared REST API.
 
 | Component | Responsibility | Specification |
 |---|---|---|
-| React frontend | End-user configuration; independent REST client | [frontend_spec.md](frontend_spec.md) (draft) |
+| React frontend | End-user configuration; independent REST client | [frontend_spec.md](frontend_spec.md) |
 | Development UI | Local testing and debugging for model authors; vanilla JavaScript; consumes the shared REST API | Existing tool; adaptation required |
-| REST API | HTTP transport, request validation, authentication and response mapping | [rest_api_spec.md](rest_api_spec.md) (draft) |
+| REST API | HTTP transport, request validation, authentication and response mapping | [rest_api_spec.md](rest_api_spec.md) |
 | CLI | Local commands and JSON output; calls the session layer directly | [cli_spec.md](cli_spec.md) |
 | Session management | Session lifecycle, orchestration, persistence and change handling | [session_spec.md](session_spec.md) |
-| Model management | Discover, load and validate externally maintained models | [model_management_spec.md](model_management_spec.md) (draft) |
-| Data integration | Load table data through replaceable providers; files first, API providers later | [data_sources_spec.md](data_sources_spec.md) (draft) |
+| Model management | Discover, load and validate externally maintained models | [model_management_spec.md](model_management_spec.md) |
+| Data integration | Load table data through replaceable providers; files first, API providers later | [data_sources_spec.md](data_sources_spec.md) |
 | Core | Pure model validation and evaluation | [core_spec.md](core_spec.md) |
-| Storage | Persist sessions through a replaceable store; file-backed initially | [storage_spec.md](storage_spec.md) (draft) |
+| Storage | Persist sessions through a replaceable store; file-backed initially | [storage_spec.md](storage_spec.md) |
 
 REST and CLI are separate exposure components, not separate backend layers.
 Both should reuse session behavior without requiring the CLI to communicate
@@ -79,14 +80,17 @@ The development UI needs equivalents for selecting models and saved sessions,
 inspecting model source, testing configurations and viewing diagnostics. These
 are authoring capabilities, not automatically available to end users.
 
-Authoring operations must be explicitly enabled and restricted to authorized
-authors; local authoring endpoints bind to loopback and are disabled in normal
-deployments. File access must be confined to explicitly configured roots,
-including protection against path traversal and symlink escapes. A loopback
-address alone is not authorization: protect browser requests against untrusted
-origins and require appropriate credentials. Ordinary session endpoints must not
-accept arbitrary server paths or file URLs. The exact authoring API and
-credential provisioning remain to be specified.
+Authoring operations are explicitly enabled, require an author API key and are
+available only in local-authoring mode bound to loopback. That mode serves the
+vanilla-JavaScript development UI from the same origin over loopback HTTP;
+authoring routes and assets are disabled in production. The UI selects models
+by managed id and saved sessions from the configured store, supports
+interactive configuration, validation and read-only inspection of model,
+translation and table files. It does not edit files or run model golden suites;
+suite execution remains CLI-only. File access is confined to the configured
+model root, with symlinks rejected. A loopback address alone is not
+authorization: validate the origin and require author credentials. Ordinary
+session endpoints do not accept server paths or file URLs.
 
 ## Session lifecycle
 
@@ -141,19 +145,36 @@ flowchart LR
     Server --> Sessions[(File-backed session store)]
 ```
 
-The initial target is a standalone Node.js server and independently hosted
-frontend assets. For local authoring, a local instance of that same backend
-serves the development UI and accesses the author's configured model and
-session directories. Model files must be updateable without redeploying application
-code. File-backed sessions provide a simple starting point, but concurrent
-writes can lose updates even on a single server; CLI and server access to the
-same store also requires coordination. Horizontal scaling requires shared,
-consistent model availability and a session store with appropriate concurrency
-control, not merely multiple server instances.
+The root `confx` package remains the backend/core/session/CLI package; the
+React frontend is an independent workspace package with its own build and
+deployment. Production serves frontend assets independently from the Node.js
+backend. The frontend loads a deployment-provided runtime configuration for
+the backend URL. Frontend and API origins must be HTTPS and same-site for
+guest refresh cookies; CORS allows only configured exact origins with
+credentials.
 
-The initial authentication choice is API keys. HTTPS is required in production.
-How browser users obtain credentials, which operations each credential may
-perform, and how the development UI authenticates are still open decisions.
+The backend uses a YAML config file selected by `CONFX_CONFIG` (default
+`./confx.config.yaml`); documented environment variables override file values.
+Invalid or incomplete required configuration prevents startup. Production
+bind address and HTTPS port are explicit. Node.js terminates TLS using mounted
+certificate/key files; operators renew them and restart the backend. Local
+authoring binds only to loopback and may use HTTP.
+
+The configured model root contains model directories and their translations
+and table files. Model files are file-backed in v1; update a complete bundle
+while the backend is stopped, then restart it. This does not require deploying
+application code. The current path-backed session change-detection behavior
+continues after restart. The JSON session store resides on persistent local
+storage. One backend process serializes operations per session; the CLI must
+not use the same store concurrently. There is no multi-instance deployment,
+automated session backup or formal v1 availability/throughput SLA.
+
+Public end users do not receive API keys or need accounts. The backend issues
+short-lived guest credentials; operator-managed API keys are for authors and
+trusted service clients. Guest sessions are owner-scoped and are not recoverable
+after the refresh credential expires or is lost. See [rest_api_spec.md](rest_api_spec.md)
+and [storage_spec.md](storage_spec.md) for the agreed details and remaining
+storage-metadata decision.
 
 ## Testing
 
@@ -164,16 +185,15 @@ core and session behavior.
 
 ## Open decisions
 
-- What are the exact authoring endpoints, configured file roots and permission
-  model for the local development workflow?
-- How are API keys issued and used by browser clients, and what authorization
-  and session isolation are required?
-- How are model discovery, updates and compatibility handled across instances
-  and existing sessions?
-- What concurrency guarantees are required for initial deployment, including
-  simultaneous REST and CLI operations?
-- How should REST endpoints map the existing session contracts, diagnostics,
-  data refresh and model-change behavior?
+- How should guest ownership and expiry metadata be persisted atomically with
+  sessions: in the stored session record or in a separate persistent registry?
+- Should guest-session absolute expiry be capped by the guest principal's
+  creation time, as well as the agreed per-session idle/age limits?
+- What are the exact HTTP status mappings for each error code?
+- Should local authoring expose per-call table overrides confined to the model
+  root?
 
-See the component specifications above for details. Preserve the existing
-core and session contracts as the remaining decisions are made.
+Horizontal scaling, API-backed data providers, public guest session listing,
+model editing and model-suite execution from the UI are explicitly deferred.
+Preserve existing core/session behavior except for the noted REST read-only
+adapter and stored access metadata requirements.
