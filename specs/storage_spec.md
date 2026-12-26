@@ -48,12 +48,13 @@ partially written session files but is **not** a concurrency-control mechanism.
 
 Guest sessions are inaccessible immediately when expired. A daily cleanup
 removes them at the earlier of seven days after the last successful mutation
-or 30 days after session creation. GET reads do not extend retention. The
-30-day guest refresh-token absolute lifetime is measured from guest-principal
-creation; whether session expiry must also be capped by that principal expiry
-remains an open point in [progress.md](progress.md). Legacy CLI session files
-without owner/expiry metadata remain author-only and are not assigned to a
-guest. No automated session-store backup/restore is provided in v1; host or
+or 30 days after session creation. Guest principal expiry additionally caps
+session expiry: the 30-day guest refresh-token absolute lifetime measured from
+guest-principal creation is the third upper bound. GET reads do not extend
+retention. Guest ownership and principal expiry are stored in optional
+backend-only fields on `StoredSession`, atomically with the session. Legacy CLI
+session files without these fields remain author-only and are not assigned to
+a guest. No automated session-store backup/restore is provided in v1; host or
 storage loss loses sessions. Operators back up model files separately.
 
 Guest refresh-token state is persisted on the local data volume, stored as
@@ -86,9 +87,8 @@ permissions and deployment controls. Validate session identifiers and restrict
 access at the HTTP authorization boundary; possession of an identifier alone
 is not authorization. Do not expose server file paths, stored credentials or
 internal error details to ordinary HTTP clients. Guest sessions are
-owner-scoped. The exact placement of owner/expiry metadata (in the session
-record or a separate persistent registry) is not yet decided; either design
-must preserve the ownership association through session updates and restarts.
+owner-scoped. `StoredSession.guestOwner` preserves the ownership association
+through session updates and restarts.
 
 ## Verification
 

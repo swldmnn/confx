@@ -31,7 +31,7 @@ before starting implementation. Record decisions in the relevant component
 specifications. Once M0 is closed, work through the implementation milestones
 in order, updating this document as each milestone changes state.
 
-### M0 — Clarify the specification (in progress)
+### M0 — Clarify the specification (complete)
 
 **Goal:** Ensure the architecture and component specifications form an agreed,
 testable implementation contract.
@@ -51,20 +51,12 @@ session listing is not public; retention, frontend behavior, Playwright
 coverage and release constraints are documented in the component specs.
 
 **Remaining points to specify**
-- Decide whether backend-only ownership/expiry metadata belongs in each
-  session record or in a separate persistent registry.
-- Decide whether guest-session absolute expiry is additionally capped by
-  guest-principal creation/expiry time.
-- Decide whether local authoring exposes per-call table overrides confined to
-  the configured model root. Public endpoints do not accept file paths, URLs
-  or table overrides.
-- Specify exact HTTP status mappings for individual error codes under the
-  agreed general status policy.
+- None. M0 decisions are recorded in the component specifications.
 
 **Subtasks**
 - [x] Record the decisions above in the relevant component specifications.
-- [ ] Resolve the remaining points and reconcile cross-spec references.
-- [ ] Confirm the component specs agree and mark M0 complete before M1 starts.
+- [x] Resolve the remaining points and reconcile cross-spec references.
+- [x] Confirm the component specs agree and mark M0 complete before M1 starts.
 
 **Exit criteria:** No blocking behavior is implicit; unresolved/deferred
 behavior is explicitly identified; the contracts and security boundaries
@@ -117,8 +109,8 @@ boundary.
   serialization tests.
 
 **Open points**
-- Implement the ownership/expiry representation and expiry rule after M0
-  resolves the remaining persistence and principal-lifetime questions.
+- Implement the resolved `StoredSession.guestOwner` representation and expiry
+  rule, using principal and session upper bounds.
 - Preserve legacy sessions as author-only; do not assign them to guests.
 
 ### M4 — REST API and security
@@ -137,8 +129,8 @@ HTTP contract.
   session behavior.
 
 **Open points**
-- Resolve the per-error status table in M0; define only safe structured error
-  details during implementation.
+- Define only safe structured error details during implementation using the
+  M0 status table.
 
 ### M5 — Adapt the development UI
 
@@ -153,8 +145,8 @@ operations to the shared REST API.
 - Add integration/browser coverage against the shared backend.
 
 **Open points**
-- Resolve in M0 whether authoring needs root-confined per-call table
-  overrides; do not expose arbitrary client paths or URLs.
+- Per-call table overrides remain out of scope in v1; keep all file access
+  root-confined and do not expose arbitrary client paths or URLs.
 
 ### M6 — Independent React end-user frontend
 

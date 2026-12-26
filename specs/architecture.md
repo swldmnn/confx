@@ -183,15 +183,17 @@ model loading, session persistence and REST behavior, and end-to-end tests for
 the frontend workflow. Existing golden tests remain the regression baseline for
 core and session behavior.
 
-## Open decisions
+## M0 decisions
 
-- How should guest ownership and expiry metadata be persisted atomically with
-  sessions: in the stored session record or in a separate persistent registry?
-- Should guest-session absolute expiry be capped by the guest principal's
-  creation time, as well as the agreed per-session idle/age limits?
-- What are the exact HTTP status mappings for each error code?
-- Should local authoring expose per-call table overrides confined to the model
-  root?
+M0 decisions are closed:
+
+- Guest ownership and principal expiry metadata are stored in optional
+  backend-only fields on `StoredSession`, atomically with the session.
+- Guest-session expiry is capped by the guest principal's absolute expiry as
+  well as the session idle and age limits.
+- Local authoring exposes no per-call table overrides in v1.
+- The exact core `ConfxError` to HTTP status mappings are specified in
+  [rest_api_spec.md](rest_api_spec.md).
 
 Horizontal scaling, API-backed data providers, public guest session listing,
 model editing and model-suite execution from the UI are explicitly deferred.

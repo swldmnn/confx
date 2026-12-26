@@ -75,11 +75,13 @@ coordination are deferred; simply substituting a database for the file store
 would not by itself prevent stale overwrites.
 
 Guest sessions are owned by the authenticated guest principal; session IDs are
-not authorization credentials. Ownership and expiry metadata must persist
-across session writes and process restarts, but the decision whether this
-backend-only metadata belongs in the session record or in a separate
-persistent registry remains open. Existing records without ownership metadata
-are legacy author-only sessions; never assign them to a guest automatically.
+not authorization credentials. The `StoredSession` record contains optional
+backend-only `guestOwner` metadata: `principalId` and `principalExpiresAt`.
+These fields persist with the session in the same JSON write, survive process
+restarts, and are never exposed in `SessionState` or ordinary HTTP responses.
+Guest access requires both matching principal ownership and a session that is
+not expired. Existing records without `guestOwner` are legacy author-only
+sessions; never assign them to a guest automatically.
 
 ### Integration contracts
 

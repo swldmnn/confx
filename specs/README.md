@@ -15,5 +15,4 @@ diagrams, deployment considerations and open decisions.
 - [frontend_spec.md](frontend_spec.md): user-facing frontend contract; not implemented.
 - [test_harness_spec.md](test_harness_spec.md): model testing.
 
-Application decisions are recorded in the component specs. Resolve remaining
-open points in [progress.md](progress.md) before implementation.
+Application decisions are recorded in the component specs.

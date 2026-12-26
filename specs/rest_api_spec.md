@@ -1,8 +1,7 @@
 # confX: REST API Specification
 
 **Status: initial contract decisions recorded; API not implemented.** The
-route families and policies below are the v1 baseline. Remaining detail-level
-open points are tracked in [progress.md](progress.md). The session semantics
+route families and policies below are the v1 baseline. The session semantics
 and payloads are defined by [session_spec.md](session_spec.md) and
 [core_spec.md](core_spec.md), especially sections 3.9-3.12. See
 [architecture.md](architecture.md) for the application boundary.
@@ -155,6 +154,29 @@ validation failures `422`; unexpected/internal failures `500`; service or
 catalog unavailability `503`. Preserve the existing error code in the JSON
 error envelope. Finish refusal remains HTTP 200. Do not expose stack traces,
 secrets, absolute paths or credentials; never log credentials.
+
+The exact core error-code mapping is:
+
+| `ConfxError` code | HTTP status |
+|---|---|
+| `invalid_usage` | `400 Bad Request` |
+| `invalid_argument` | `400 Bad Request` |
+| `unknown_variable` | `400 Bad Request` |
+| `wrong_value` | `400 Bad Request` |
+| `no_snapshot` | `409 Conflict` |
+| `model_invalid` | `422 Unprocessable Entity` |
+| `unsupported_schema_version` | `422 Unprocessable Entity` |
+| `session_not_found` | `404 Not Found` |
+| `model_not_found` | `404 Not Found` |
+| `model_source_error` | `503 Service Unavailable` |
+| `model_changed` | `409 Conflict` |
+| `data_invalid` | `422 Unprocessable Entity` |
+| `data_source_error` | `503 Service Unavailable` |
+| `engine_changed` | `409 Conflict` |
+| `incompatible_inputs` | `409 Conflict` |
+| `session_finished` | `409 Conflict` |
+| `storage_error` | `500 Internal Server Error` |
+| `internal_error` | `500 Internal Server Error` |
 
 ### Authentication and authorization
 

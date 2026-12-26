@@ -86,9 +86,10 @@ confx start models/cutToSizePanels/cutToSizePanels.yaml \
 
 Public session endpoints cannot supply file paths or URLs. The local authoring
 API validates the model's declared table sources beneath the configured root.
-Whether authoring exposes per-call table overrides constrained to that root
-remains open; do not accept arbitrary client paths or URLs. The CLI retains
-its existing local `--data` override behavior.
+V1 does not expose per-call table overrides. Authoring uses only declared
+model table sources resolved beneath the configured model root; arbitrary
+client paths and URLs are rejected. The CLI retains its existing local
+`--data` override behavior.
 
 ## Session lifecycle
 
