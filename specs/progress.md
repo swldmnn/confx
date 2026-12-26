@@ -17,7 +17,8 @@ target application in [architecture.md](architecture.md) is not yet complete:
 | Session lifecycle, file store and data-source contracts | Implemented |
 | CLI and model golden-test harness | Implemented |
 | Existing vanilla-JavaScript development UI | Exists; uses its own local server and is not adapted to shared REST |
-| Backend package/server and REST API | Not implemented |
+| Backend server foundation | Implemented; liveness and readiness endpoints only |
+| Model, session and authoring REST APIs | Not implemented |
 | Managed model registry/discovery | Not implemented |
 | HTTP authentication, authorization and protected authoring API | Not implemented |
 | REST-safe storage/concurrency guarantees | Not implemented |
@@ -62,21 +63,21 @@ coverage and release constraints are documented in the component specs.
 behavior is explicitly identified; the contracts and security boundaries
 agree across the component specs.
 
-### M1 — Backend package and runtime foundation
+### M1 — Backend package and runtime foundation (complete)
 
 **Goal:** Establish the independently deployable Node.js backend without
 changing public core/session behavior.
 
 **Subtasks**
-- Add the backend server entry point and validated runtime configuration.
-- Implement production and local-authoring modes; authoring stays disabled
+- [x] Add the backend server entry point and validated runtime configuration.
+- [x] Implement production and local-authoring modes; authoring stays disabled
   unless explicitly enabled and bound to loopback.
-- Implement liveness/readiness behavior specified by the REST contract.
-- Add focused package/build checks and a minimal startup/integration test.
+- [x] Implement liveness/readiness behavior specified by the REST contract.
+- [x] Add focused package/build checks and a minimal startup/integration test.
 
 **Open points**
-- Set concrete config keys, environment-variable names and build/start scripts
-  within the agreed YAML configuration contract.
+- [x] Concrete YAML keys, environment-variable names and build/start scripts
+  are recorded in [architecture.md](architecture.md).
 
 ### M2 — Model registry and backend data integration
 

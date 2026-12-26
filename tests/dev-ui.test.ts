@@ -68,7 +68,7 @@ describe("development UI server", () => {
   test("serves the UI and rejects cross-origin requests", async () => {
     const page = await fetch(origin);
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain("confX development UI");
+    expect(await page.text()).toContain("confx ~/ development console");
     const response = await fetch(`${origin}/api`, {
       method: "POST",
       headers: { "content-type": "application/json", origin: "http://example.com" },
@@ -81,7 +81,7 @@ describe("development UI server", () => {
     const page = await fetch(origin);
     const html = await page.text();
     expect(html).toContain('src="/assets/confx_logo.svg"');
-    expect(html).toContain("<h1>development UI</h1>");
+    expect(html).toContain("<h1>confx ~/ development console</h1>");
     expect(html).not.toContain("Local testing only");
 
     const logo = await fetch(`${origin}/assets/confx_logo.svg`);

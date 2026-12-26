@@ -29,6 +29,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev:ui": "pnpm build && node dev-ui/server.mjs",
+    "dev:server": "pnpm build && node dist/server/main.js",
+    "start:server": "node dist/server/main.js",
     "confx": "node dist/cli/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
@@ -41,6 +43,7 @@
   "dependencies": {
     "@marcbachmann/cel-js": "8.0.0",
     "@noble/hashes": "2.4.0",
+    "fastify": "5.12.10",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },

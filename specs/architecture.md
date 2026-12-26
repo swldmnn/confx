@@ -160,6 +160,34 @@ bind address and HTTPS port are explicit. Node.js terminates TLS using mounted
 certificate/key files; operators renew them and restart the backend. Local
 authoring binds only to loopback and may use HTTP.
 
+The runtime YAML contract is:
+
+```yaml
+mode: production | local-authoring
+host: 127.0.0.1
+port: 3000
+modelRoot: ./models
+storeDir: ./.confx
+tls:
+  certFile: /run/secrets/tls.crt
+  keyFile: /run/secrets/tls.key
+authoring:
+  enabled: false
+corsOrigins:
+  - https://app.example.com
+```
+
+Environment overrides: `CONFX_CONFIG`, `CONFX_MODE`, `CONFX_HOST`,
+`CONFX_PORT`, `CONFX_MODEL_ROOT`, `CONFX_STORE`, `CONFX_TLS_CERT_FILE`,
+`CONFX_TLS_KEY_FILE`, `CONFX_AUTHORING_ENABLED` and `CONFX_CORS_ORIGINS`
+(comma-separated origins). Relative YAML paths resolve from the config file
+directory. Production requires TLS files and disables authoring. Local-authoring
+mode requires authoring and a loopback host, and does not use TLS.
+
+Backend scripts are `pnpm dev:server` for build-and-run development and
+`pnpm start:server` for a previously built server. The entry point is
+`dist/server/main.js`.
+
 The configured model root contains model directories and their translations
 and table files. Model files are file-backed in v1; update a complete bundle
 while the backend is stopped, then restart it. This does not require deploying
