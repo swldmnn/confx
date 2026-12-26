@@ -4,7 +4,7 @@ export * from "../core/index.js";
 import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-import { parseDocument, visit } from "yaml";
+import { parseTableData } from "./table-data.js";
 import {
   ConfxError,
   buildResult,
@@ -360,30 +360,7 @@ async function readTableFile(path: string, tableId: string): Promise<unknown[]> 
     }
     throw new ConfxError("data_source_error", `Could not read table data: ${tableId}`, { table: tableId, reason: "read_failed" });
   }
-  const document = parseDocument(text, { uniqueKeys: true });
-  if (document.errors.length > 0 || document.warnings.length > 0) {
-    throw new ConfxError("data_invalid", "Invalid table data", {
-      issues: [{ table: tableId, row: null, key: null, column: null, reason: "not_a_list" }],
-    });
-  }
-  let aliased = false;
-  visit(document.contents, {
-    Alias() {
-      aliased = true;
-    },
-  });
-  if (aliased) {
-    throw new ConfxError("data_invalid", "Invalid table data", {
-      issues: [{ table: tableId, row: null, key: null, column: null, reason: "not_a_list" }],
-    });
-  }
-  const value = document.toJS();
-  if (!Array.isArray(value)) {
-    throw new ConfxError("data_invalid", "Invalid table data", {
-      issues: [{ table: tableId, row: null, key: null, column: null, reason: "not_a_list" }],
-    });
-  }
-  return value;
+  return parseTableData(text, tableId);
 }
 
 async function loadTableData(

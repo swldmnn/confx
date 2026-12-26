@@ -1,6 +1,6 @@
 # confX: Data Sources Specification
 
-**Status: v1 file-provider scope agreed; backend integration is not implemented.**
+**Status: confined v1 file provider implemented; HTTP integration remains for M4.**
 Existing table semantics and
 `DataSource` contracts are authoritative in [core_spec.md](core_spec.md)
 section 3.12 and [session_spec.md](session_spec.md).

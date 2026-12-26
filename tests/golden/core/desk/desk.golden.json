@@ -141,7 +141,32 @@
   {
     "ok": true,
     "operation": "validateModel",
-    "value": []
+    "value": [
+      {
+        "code": "missing_translation",
+        "column": null,
+        "line": null,
+        "locale": "de",
+        "message": "Missing translation: model.name",
+        "path": [
+          "model.name"
+        ],
+        "severity": "warning",
+        "source": "translation"
+      },
+      {
+        "code": "missing_translation",
+        "column": null,
+        "line": null,
+        "locale": "en",
+        "message": "Missing translation: model.name",
+        "path": [
+          "model.name"
+        ],
+        "severity": "warning",
+        "source": "translation"
+      }
+    ]
   },
   {
     "ok": true,

@@ -19,7 +19,7 @@ target application in [architecture.md](architecture.md) is not yet complete:
 | Existing vanilla-JavaScript development UI | Exists; uses its own local server and is not adapted to shared REST |
 | Backend server foundation | Implemented; liveness and readiness endpoints only |
 | Model, session and authoring REST APIs | Not implemented |
-| Managed model registry/discovery | Not implemented |
+| Managed model registry/discovery | Implemented internally; HTTP exposure remains for M4 |
 | HTTP authentication, authorization and protected authoring API | Not implemented |
 | REST-safe storage/concurrency guarantees | Not implemented |
 | Independent React end-user frontend | Not implemented |
@@ -79,21 +79,20 @@ changing public core/session behavior.
 - [x] Concrete YAML keys, environment-variable names and build/start scripts
   are recorded in [architecture.md](architecture.md).
 
-### M2 — Model registry and backend data integration
+### M2 — Model registry and backend data integration (complete)
 
 **Goal:** Resolve managed model IDs and adapt model/table loading to existing
 `ModelSource` and `DataSource` contracts.
 
 **Subtasks**
-- Implement root-based discovery, metadata/localization and author diagnostics.
-- Integrate file-backed table loading, validation, pinning and explicit refresh.
-- Enforce configured-root confinement and reject traversal and symlinks.
-- Verify invalid resources, model updates after restart and session behavior
+- [x] Implement root-based discovery, metadata/localization and author diagnostics.
+- [x] Integrate file-backed table loading, validation, pinning and explicit refresh.
+- [x] Enforce configured-root confinement and reject traversal and symlinks.
+- [x] Verify invalid resources, model updates after restart and session behavior
   after source changes.
 
 **Open points**
-- No product-scope choices remain beyond M0; determine internal adapter and
-  diagnostic implementation details without changing the agreed contracts.
+- Model and authoring HTTP routes remain for M4.
 
 ### M3 — Session storage and concurrency
 

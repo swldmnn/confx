@@ -145,6 +145,8 @@ export const Model = z.strictObject({
   schemaVersion: z.number(),
   model: Id.optional(),
   modelVersion: z.string(),
+  nameKey: z.string().optional(),
+  descriptionKey: z.string().optional(),
   defaultLocale: z.string().optional(),
   translations: z.record(z.string(), z.string()).optional(),
   sections: z.array(Section).optional(),
@@ -383,35 +385,62 @@ export type LocalizedResult = Omit<Result, "items"> & {
   fallbacks: Fallback[];
 };
 
-export function localize(model: Model, stateOrResult: State | Result, locale: string): LocalizedState | LocalizedResult {
+function textResolver(model: Model, locale: string | null): {
+  resolveText: (key: string) => string;
+  hasText: (key: string) => boolean;
+  fallbacks: Map<string, Fallback>;
+} {
   const translations = model.translations;
-  if (!translations || !Object.hasOwn(translations, locale)) {
+  if (locale !== null && (!translations || !Object.hasOwn(translations, locale))) {
     throw new ConfxError("invalid_argument", "Unsupported locale", { argument: "locale", reason: "unsupported" });
   }
 
   const contents = getTranslationContents(model);
-  const parsedLocale: Record<string, Record<string, string>> = {};
+  const parsedLocale: Record<string, Record<string, string>> = Object.create(null);
   for (const [declaredLocale, content] of Object.entries(contents)) {
     parsedLocale[declaredLocale] = parseTranslations(content, declaredLocale);
   }
-  const requested = parsedLocale[locale] ?? {};
+  const requested = locale === null ? {} : (parsedLocale[locale] ?? {});
   const defaultLocale = model.defaultLocale;
   const fallbackLocale = defaultLocale ? (parsedLocale[defaultLocale] ?? {}) : {};
   const fallbacks = new Map<string, Fallback>();
 
-  const resolveText = (key: string, requestedLocale: string): string => {
+  const resolveText = (key: string): string => {
     if (Object.hasOwn(requested, key)) return requested[key]!;
     if (Object.hasOwn(fallbackLocale, key)) {
       if (!fallbacks.has(key)) {
-        fallbacks.set(key, { key, requested: requestedLocale, usedLocale: defaultLocale ?? null });
+        fallbacks.set(key, { key, requested: locale ?? "und", usedLocale: defaultLocale ?? null });
       }
       return fallbackLocale[key]!;
     }
     if (!fallbacks.has(key)) {
-      fallbacks.set(key, { key, requested: requestedLocale, usedLocale: null });
+      fallbacks.set(key, { key, requested: locale ?? "und", usedLocale: null });
     }
     return key;
   };
+  return {
+    resolveText,
+    hasText: (key) => Object.hasOwn(requested, key) || Object.hasOwn(fallbackLocale, key),
+    fallbacks,
+  };
+}
+
+export function localizeModelMetadata(model: Model, locale: string | null): {
+  name: string;
+  description?: string;
+  fallbacks: Fallback[];
+} {
+  const { resolveText, hasText, fallbacks } = textResolver(model, locale);
+  const name = resolveText(model.nameKey ?? "model.name");
+  const descriptionKey = model.descriptionKey ?? "model.description";
+  const description = model.descriptionKey !== undefined || hasText(descriptionKey)
+    ? resolveText(descriptionKey)
+    : undefined;
+  return { name, ...(description === undefined ? {} : { description }), fallbacks: [...fallbacks.values()] };
+}
+
+export function localize(model: Model, stateOrResult: State | Result, locale: string): LocalizedState | LocalizedResult {
+  const { resolveText, fallbacks } = textResolver(model, locale);
 
   if ("variables" in stateOrResult) {
     const state = structuredClone(stateOrResult);
@@ -419,23 +448,23 @@ export function localize(model: Model, stateOrResult: State | Result, locale: st
     for (const [id, variable] of Object.entries(state.variables)) {
       variables[id] = {
         ...variable,
-        name: resolveText(variable.nameKey, locale),
-        description: resolveText(variable.descriptionKey, locale),
+        name: resolveText(variable.nameKey),
+        description: resolveText(variable.descriptionKey),
         choices: variable.choices?.map((choice) => ({
           ...choice,
           name: choice.label !== undefined
             ? choice.label
             : choice.nameKey === null
               ? choice.id
-              : resolveText(choice.nameKey, locale),
+              : resolveText(choice.nameKey),
         })),
       };
     }
 
     const localizeSection = (section: State["sections"][number]): LocalizedSectionState => ({
       ...section,
-      name: resolveText(section.nameKey, locale),
-      description: resolveText(section.descriptionKey, locale),
+      name: resolveText(section.nameKey),
+      description: resolveText(section.descriptionKey),
       children: section.children.map(localizeSection),
     });
 
@@ -450,12 +479,12 @@ export function localize(model: Model, stateOrResult: State | Result, locale: st
   const result = structuredClone(stateOrResult);
   const items: LocalizedResultPosition[] = result.items.map((item) => ({
     ...item,
-    name: resolveText(item.nameKey, locale),
-    description: resolveText(item.descriptionKey, locale),
+    name: resolveText(item.nameKey),
+    description: resolveText(item.descriptionKey),
     data: Object.fromEntries(Object.entries(item.data).map(([key, entry]) => [
       key,
       typeof entry === "object" && entry !== null && "textKey" in entry
-        ? resolveText(entry.textKey, locale)
+        ? resolveText(entry.textKey)
         : entry,
     ])),
   }));
@@ -817,6 +846,12 @@ export function validateModel(model: Model | string, translations: LoadOptions =
   const requiredTexts = new Set<string>();
   const knownTexts = new Set<string>(textKeyLiterals);
   const textPrefixes = new Set<string>();
+  requiredTexts.add(loaded.nameKey ?? "model.name");
+  knownTexts.add(loaded.nameKey ?? "model.name");
+  knownTexts.add(loaded.descriptionKey ?? "model.description");
+  knownTexts.add("model.name");
+  knownTexts.add("model.description");
+  textPrefixes.add("model");
   for (const entity of [...variables, ...sections, ...items]) {
     textPrefixes.add(entity.id);
     const name = entity.nameKey ?? `${entity.id}.name`;

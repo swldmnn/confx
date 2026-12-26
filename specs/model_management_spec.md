@@ -1,6 +1,6 @@
 # confX: Model Management Specification
 
-**Status: decisions recorded; registry and backend integration are not implemented.**
+**Status: internal registry and file adapters implemented; HTTP routes remain for M4.**
 The model format and validation rules are authoritative in
 [core_spec.md](core_spec.md); session source and change behavior are
 authoritative in [session_spec.md](session_spec.md).
@@ -91,6 +91,13 @@ filesystem path.
   a stale cached model. The stop/replace/restart publication procedure keeps
   model files and referenced resources from being updated during requests.
 - Multi-instance deployments and cross-instance visibility are deferred.
+
+The backend's internal registry provides discovery, diagnostics, managed-ID
+resolution and file-backed model validation. Table providers are scoped to the
+target model path for each operation, so derive and refresh use the correct
+directory. Embedded targets have no file base and require pinned data or an
+appropriate provider. These internal operations are not HTTP endpoints; M4 must
+apply the documented authorization and response policies before exposing them.
 
 ## Authoring and security
 

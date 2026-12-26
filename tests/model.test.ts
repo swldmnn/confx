@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { evaluate, hashModel, localize, loadModel, validateModel } from "../src/core/index.js";
+import { evaluate, hashModel, localize, localizeModelMetadata, loadModel, validateModel } from "../src/core/index.js";
 
 const minimal = `
 schemaVersion: 1
@@ -13,6 +13,38 @@ describe("model loader", () => {
     const model = loadModel(minimal);
     expect(model.schemaVersion).toBe(1);
     expect(model.variables[0]?.id).toBe("width");
+  });
+
+  test("validates and localizes model-level display metadata", () => {
+    const source = `${minimal}
+nameKey: custom.title
+descriptionKey: custom.description
+defaultLocale: en
+translations: {en: en.yaml, de: de.yaml}
+`;
+    const contents = {
+      en: "custom.title: Product\ncustom.description: Details\nwidth.name: Width\n",
+      de: "width.name: Breite\nmodel.typo: Fehler\n",
+    };
+    const model = loadModel(source, contents);
+    expect(localizeModelMetadata(model, "de")).toEqual({
+      name: "Product",
+      description: "Details",
+      fallbacks: [
+        { key: "custom.title", requested: "de", usedLocale: "en" },
+        { key: "custom.description", requested: "de", usedLocale: "en" },
+      ],
+    });
+    expect(validateModel(model)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "missing_translation", locale: "de", path: ["custom.title"] }),
+      expect.objectContaining({ code: "unused_translation", locale: "de", path: ["model.typo"] }),
+    ]));
+    expect(hashModel(source, contents).logicHash)
+      .not.toBe(hashModel(source.replace("custom.title", "other.title"), contents).logicHash);
+    expect(localizeModelMetadata(loadModel(minimal), null)).toEqual({
+      name: "model.name",
+      fallbacks: [{ key: "model.name", requested: "und", usedLocale: null }],
+    });
   });
 
   test("rejects unsupported schema versions", () => {
@@ -239,6 +271,7 @@ items:
   - {id: item, article: '"item"', price: '1.0', data: {label: {textKey: '"item.special"'}}}
 `;
     const en = `
+model.name: Product
 common.group: Group
 common.blue: Blue
 color.name: Color

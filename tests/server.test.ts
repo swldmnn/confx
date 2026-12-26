@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadRuntimeConfig, prepareRuntimeDirectories, type RuntimeConfig } from "../src/server/config.js";
 import { buildServer } from "../src/server/main.js";
+import { ModelRegistry } from "../src/server/model-registry.js";
 
 describe("backend runtime foundation", () => {
   it("loads local-authoring configuration and environment overrides", async () => {
@@ -53,6 +54,7 @@ describe("backend runtime foundation", () => {
       };
 
       const server = await buildServer(config);
+      expect(server.modelRegistry).toBeInstanceOf(ModelRegistry);
       const health = await server.inject("/api/healthz");
       expect(health.statusCode).toBe(200);
       expect(health.json()).toEqual({

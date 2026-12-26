@@ -4,6 +4,13 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import Fastify, { type FastifyHttpsOptions, type FastifyInstance } from "fastify";
 import { loadRuntimeConfig, prepareRuntimeDirectories, type RuntimeConfig } from "./config.js";
+import { ModelRegistry } from "./model-registry.js";
+
+declare module "fastify" {
+  interface FastifyInstance {
+    modelRegistry: ModelRegistry;
+  }
+}
 
 export async function checkReadiness(config: RuntimeConfig): Promise<{
   ready: boolean;
@@ -31,6 +38,7 @@ export async function buildServer(config: RuntimeConfig) {
   const server: FastifyInstance = https
     ? Fastify({ https } as FastifyHttpsOptions<HttpsServer>)
     : Fastify();
+  server.decorate("modelRegistry", new ModelRegistry(config.modelRoot));
 
   server.get("/api/healthz", async () => ({
     data: { status: "ok" },

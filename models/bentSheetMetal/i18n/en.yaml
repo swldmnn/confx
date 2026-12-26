@@ -1,3 +1,5 @@
+model.name: Bent sheet metal
+
 #Sections
 sec_shape.name: Shape
 sec_material.name: Material

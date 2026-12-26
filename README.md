@@ -95,6 +95,7 @@ A model is one YAML file. Required and optional top-level keys:
 | `schemaVersion` | yes | int | Version of the model format (currently `1`). Read first, selects the schema. |
 | `model` | no | string | Short model id, pattern `[A-Za-z][A-Za-z0-9_]*`. Informational only; shown in session states and snapshots, never interpreted. |
 | `modelVersion` | yes | string | Free-form version label set by the author (e.g. `"1.0"`, `"2024-12-20"`). Informational only. |
+| `nameKey` / `descriptionKey` | no | string | Translation keys for the model name and optional description; default to `model.name` and `model.description`. |
 | `defaultLocale` | if `translations` present | string | Fallback locale (e.g. `"en"`). Must match a key in `translations`. |
 | `translations` | no | map | Locale to translation file mapping, relative to the model file. Without it, the model has no localized text and all ids fall back to themselves. |
 | `sections` | no | list | List of section objects for grouping variables in the UI. |
